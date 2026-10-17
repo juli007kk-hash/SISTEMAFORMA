@@ -1,0 +1,9 @@
+{
+  "name": "SOMOS FORMA",
+  "short_name": "SOMOS FORMA",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f6f3",
+  "theme_color": "#FF006E",
+  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
