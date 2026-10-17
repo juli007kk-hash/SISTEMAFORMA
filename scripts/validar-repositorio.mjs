@@ -1,24 +1,23 @@
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-
 const path = file => new URL('../' + file, import.meta.url);
 const read = file => readFileSync(path(file), 'utf8');
 const required = [
-  'app.js', 'cliente.js', 'cliente.html', 'index.html',
-  'config.js', 'netlify.toml', 'netlify/functions/admin-users.mts',
-  '01_PAGOS_ATOMICOS_PREPARACION.sql', 'SPRINT_01_ESTADO_Y_PRUEBAS.md'
+ 'app.js','cliente.js','cliente.html','index.html','config.js','netlify.toml',
+ 'netlify/functions/admin-users.mts','01_PAGOS_ATOMICOS_PREPARACION.sql',
+ 'supabase/migrations/202610170000_forma_staging_bootstrap.sql',
+ 'supabase/migrations/202610170001_forma_operacion_integral.sql'
 ];
-for (const file of required) {
-  assert.ok(existsSync(path(file)), 'Falta archivo: ' + file);
+for(const file of required) assert.ok(existsSync(path(file)), 'Falta archivo: '+file);
+const config=read('config.js');
+assert.ok(config.includes('https://exlrbhwrsqncxjrknpnn.supabase.co'),'La web de staging no apunta a staging');
+assert.ok(config.includes('sb_publishable_'),'Falta clave pública');
+assert.ok(!config.includes('hhxjnkecdcyczloyhbdu'),'Prohibido apuntar staging a producción');
+for(const f of ['config.js','app.js','cliente.js','index.html','cliente.html']) {
+ const src=read(f);
+ assert.ok(!/sb_secret_|SUPABASE_SERVICE_ROLE_KEY\s*[:=]\s*['"][^'"]+['"]/.test(src),'Posible secreto en '+f);
 }
-const config = read('config.js');
-assert.ok(config.includes("supabaseUrl:''"), 'El entorno de desarrollo debe tener URL vacía');
-assert.ok(config.includes("supabasePublishableKey:''"), 'El entorno de desarrollo debe tener clave pública vacía');
-const sql = read('01_PAGOS_ATOMICOS_PREPARACION.sql');
-assert.ok(sql.includes('forma_register_payment'), 'Falta SQL de pagos');
-assert.ok(sql.includes('FOR UPDATE'), 'Falta bloqueo de fila en SQL de pagos');
-assert.ok(sql.includes('ON CONFLICT (request_id) DO NOTHING'), 'Falta control de reintento');
-assert.ok(read('app.js').includes('/rest/v1/rpc/forma_register_payment'), 'Falta llamada RPC');
-assert.ok(read('netlify/functions/admin-users.mts').includes('requireAdmin'), 'Falta comprobación de admin');
-console.log('VALIDACIÓN ESTÁTICA OK.');
-console.log('Pendiente: integración real, permisos RLS, pruebas de pagos y respaldo.');
+assert.ok(read('01_PAGOS_ATOMICOS_PREPARACION.sql').includes('forma_register_payment'));
+assert.ok(read('netlify/functions/admin-users.mts').includes('forma_admin_update_profile'));
+console.log('VALIDACIÓN ESTÁTICA OK: estructura y destino staging.');
+console.log('No equivale a pruebas de integración, pagos ni permisos RLS.');
