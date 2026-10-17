@@ -129,8 +129,11 @@ begin
  execute format('revoke all on public.%I from anon,authenticated',t);
  end loop;
 end $$;
-grant select on public.forma_branches,public.forma_inventory_items,
- public.forma_representatives,public.forma_commissions to authenticated;
+grant select on public.forma_branches,public.forma_representatives,
+ public.forma_commissions to authenticated;
+-- El costo es información exclusivamente administrativa; no otorgar SELECT general.
+grant select (id,code,name,unit,min_stock,branch_id,active,created_at)
+ on public.forma_inventory_items to authenticated;
 create policy forma_branches_read on public.forma_branches for select to authenticated
  using(public.forma_current_role() is not null);
 create policy forma_inventory_read on public.forma_inventory_items for select to authenticated
