@@ -1,0 +1,21 @@
+name: Validacion estatica Sistema FORMA
+on:
+  push:
+    branches:
+      - 'desarrollo/**'
+  pull_request:
+    branches:
+      - main
+      - principal
+jobs:
+  estructura:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validar estructura
+        run: node scripts/validar-repositorio.mjs
