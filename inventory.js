@@ -37,6 +37,7 @@
       '<div class="field"><label>Stock mínimo *</label>'+fieldNumber('invMinimum')+'</div>'+
       '<div class="field"><label>Costo unitario (ARS)</label>'+fieldNumber('invCost','0','0.01')+'</div>'+
       '</div><button class="btn y" type="submit">Agregar insumo</button></form></div>'+
+      '<div class="box"><div class="row"><h3>Control de inventario</h3><button class="btn w" id="invAuditBtn">Auditar movimientos</button></div><div class="muted">Compara consumos de producción, movimientos vinculados y saldos. Solo consulta datos; no modifica existencias.</div><div id="invAuditResult" role="status" aria-live="polite"></div></div>'+
       '<div class="box"><div class="row"><h3>Existencias</h3><button class="btn w" id="invReload">Actualizar stock</button></div>'+
       '<div class="field"><label>Buscar por código o nombre</label><input id="invSearch" placeholder="Papel, tinta, anillos…"></div>'+
       '<div class="tabs"><label><input type="checkbox" id="invLowOnly"> Mostrar solo faltantes / mínimos</label></div>'+
@@ -44,6 +45,7 @@
       '<div id="invNotice" role="status" aria-live="polite"></div>';
     document.getElementById('invCreateForm').onsubmit=createItem;
     document.getElementById('invReload').onclick=refresh;
+    document.getElementById('invAuditBtn').onclick=runAudit;
     document.getElementById('invSearch').oninput=filterRows;
     document.getElementById('invLowOnly').onchange=filterRows;
     renderRows();
@@ -79,7 +81,7 @@
       '<h4>Registrar movimiento · '+esc(x.name)+'</h4><div class="two">'+
       '<div class="field"><label>Operación</label><select id="invDirection"><option value="1">Entrada (+)</option><option value="-1">Salida (−)</option></select></div>'+
       '<div class="field"><label>Cantidad *</label>'+fieldNumber('invDelta','0.001','0.001','1')+'</div>'+
-      '<div class="field"><label>Motivo</label><select id="invReason"><option value="compra">Compra / reposición</option><option value="consumo">Consumo de producción</option><option value="devolucion">Devolución</option><option value="merma">Merma / pérdida</option><option value="correccion">Corrección de inventario</option></select></div>'+
+      '<div class="field"><label>Motivo</label><select id="invReason"><option value="compra">Compra / reposición</option><option value="consumo">Consumo manual (sin vincular a pedido)</option><option value="devolucion">Devolución</option><option value="merma">Merma / pérdida</option><option value="correccion">Corrección de inventario</option></select></div>'+
       '</div><button class="btn" type="submit">Guardar movimiento</button></form>';
     if(mode==='edit')return '<form id="invEditForm" class="box"><h4>Editar insumo</h4><div class="two">'+
       '<div class="field"><label>Código</label><input id="invEditCode" maxlength="50" value="'+esc(x.code||'')+'"></div>'+
@@ -98,6 +100,23 @@
     document.querySelectorAll('[data-inventory-row]').forEach(r=>{
       r.hidden=!(r.dataset.search.includes(q)&&(!low||r.dataset.low==='1'));
     });
+  }
+  async function runAudit(){
+    const out=document.getElementById('invAuditResult'),btn=document.getElementById('invAuditBtn');
+    if(!out||!btn)return;
+    btn.disabled=true;out.textContent='Comprobando movimientos…';
+    try{
+      await ensureSession();
+      const d=await req('/rest/v1/rpc/forma_inventory_reconcile',{method:'POST',body:'{}'});
+      const failures=Number(d.negative_stock||0)+Number(d.mismatched_usages||0)+Number(d.duplicate_requests||0)+Number(d.unlinked_order_consumptions||0);
+      const warnings=Number(d.completed_jobs_without_usage||0);
+      out.innerHTML='<div class="'+(failures?'err':'okmsg')+'" style="margin-top:10px">'+
+       (failures?'Hay '+failures+' inconsistencias que requieren revisión.':'Sin inconsistencias en los movimientos vinculados.')+'</div>'+
+       '<div class="muted">Insumos activos: '+Number(d.items_active||0)+' · En mínimo: '+Number(d.stock_low||0)+' · Movimientos: '+Number(d.total_movements||0)+' · Consumos asociados a trabajos: '+Number(d.production_usages||0)+'</div>'+
+       '<div class="muted">Saldos negativos: '+Number(d.negative_stock||0)+' · Consumos mal vinculados: '+Number(d.mismatched_usages||0)+' · Operaciones repetidas: '+Number(d.duplicate_requests||0)+' · Movimientos de pedidos sin registro de consumo: '+Number(d.unlinked_order_consumptions||0)+'</div>'+
+       '<div class="muted">Consumos manuales sin pedido: '+Number(d.manual_consumptions||0)+' · Trabajos terminados sin consumo registrado: '+warnings+' (advertencia, no inconsistencia).</div>';
+    }catch(e){out.innerHTML='<div class="err">'+esc(err(e))+'</div>'}
+    finally{btn.disabled=false}
   }
   async function refresh(){
     if(busy)return;showLoading();
