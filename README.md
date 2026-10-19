@@ -28,12 +28,21 @@ Ya se comprobó visualmente y con operaciones de prueba el flujo de pedidos, pag
   - Sin receta: terminó sin crear consumos.
 - Verificación posterior: el pedido #5 continúa entregado; el trabajo continúa terminado; el stock sigue en 8; no quedaron recetas, aplicaciones ni consumos de la prueba.
 
+## Informes operativos · primera versión · 19/10/2026
+
+- Migración `20261019182000_forma_admin_reports.sql` aplicada a Supabase de pruebas.
+- La consulta es de solo lectura, requiere rol ADMIN, limita el rango a 366 días y usa fechas locales de La Rioja.
+- Incluye pedidos y estados, cobros por medio de pago, productos vendidos, cierres de caja, producción, entregas, stock bajo y comisiones.
+- `reports.js` está integrado en la pestaña Admin y los archivos `index.html` y `app.js` conectan la nueva vista.
+- Validaciones ejecutadas: respuesta completa como administrador, rechazo del perfil vendedor, permiso denegado a `anon`, y sintaxis de los dos archivos JavaScript correcta.
+- Pendiente: probar la vista dentro de una sesión administrativa en el despliegue de pruebas. La URL directa `/reports.js` devolvió la pantalla inicial de la aplicación; esto no confirmó que el nuevo archivo se haya publicado.
+
 ## Próximos pasos
 
-1. Verificar la versión publicada en el sitio de pruebas y confirmar qué rama o commit la alimenta. No asumir que Cloudflare Pages y Netlify publican el mismo código.
-2. Probar en la interfaz el alta de una receta y la vista previa en producción, usando únicamente datos de prueba acordados. La prueba de base de datos anterior no sustituye esta comprobación visual.
-3. Revisar permisos y flujos de caja, inventario, entregas y preventistas con sus roles; registrar como pendiente lo que no se haya probado.
-4. Avanzar con informes operativos y comerciales, luego de revisar qué métricas y tablas ya ofrece el sistema.
+1. Confirmar qué rama o commit alimenta Cloudflare Pages y publicar el cambio solo en el sitio de pruebas.
+2. Revisar con una sesión ADMIN el período actual, un período sin actividad y los filtros de fecha.
+3. Revisar la matriz de permisos y completar pruebas de caja, inventario, entregas y preventistas por rol.
+4. Continuar con exportación de informes y los módulos que falten después de la revisión funcional.
 
 ## Reglas de seguridad
 
