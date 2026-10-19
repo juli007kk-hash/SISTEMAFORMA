@@ -2,35 +2,43 @@
 
 Sistema comercial y operativo de **SOMOS FORMA** (La Rioja, Argentina).
 
-## Estado verificado · 17/10/2026
+## Estado verificado · 19/10/2026
 
-- Repositorio **privado**. Rama principal `main` conservada sin despliegues automáticos.
-- Rama de trabajo: `desarrollo/sprint-01`.
-- Código recuperado de Netlify V3.1.1: **respaldado en Google Drive**, aún **no incorporado al repositorio**.
-- Sprint 01: código y migración de cobros atómicos **preparados**, pero **no probados ni aplicados** a Supabase.
-- Web de producción: https://preeminent-tartufo-ca31ac.netlify.app
-- Supabase de producción: proyecto `FORMA PEDIDOS` (no ejecutar migraciones aquí sin pruebas).
-- Cinco pedidos actuales: **de prueba**.
+- Repositorio privado: `juli007kk-hash/SISTEMAFORMA`.
+- Rama de trabajo: `desarrollo/sprint-02-consolidacion`. Los cambios de este ciclo quedan en esta rama.
+- Producción permanece fuera de alcance: no cambiar `main`, el Supabase de producción ni el sitio de producción.
+- Supabase de pruebas: proyecto `exlrbhwrsqncxjrknpnn`.
+- Interfaz de pruebas conocida: https://sistemaforma.pages.dev/. La relación exacta entre ese despliegue y otros sitios de prueba no está confirmada; verificarla antes de atribuirle un commit.
 
-## Archivos oficiales
+## Estado funcional
 
-- [Documento Maestro V4](https://docs.google.com/document/d/12mB95nhbwFvBKq9mzce7yQ3G8HDKNzTE/edit)
-- [Registro de continuidad](https://docs.google.com/document/d/1eb9jDUkniQ4VxfmLkFJNOJ2DHR8CP9i-jBqh27fyypU/edit)
-- [Código recuperado V3.1.1](https://drive.google.com/file/d/1BKkiPQtYeOpFKIzjqLqIcZHLSFM6qx9J/view)
-- [Sprint 01 preparado (ZIP)](https://drive.google.com/file/d/1ahebbTekAeCG_5WnShKRbYBET7tbKXT_/view)
+Los archivos de la rama incluyen catálogo y pedidos, administración de precios y usuarios, pagos, caja, inventario, producción, entregas, preventistas y recetas de materiales. Que un módulo exista en el código no significa que todos sus flujos hayan sido probados en la interfaz.
 
-## Próximo paso de desarrollo
+Ya se comprobó visualmente y con operaciones de prueba el flujo de pedidos, pagos, caja y producción, incluido el pedido de prueba #5. No repetir esa secuencia salvo que un cambio la afecte.
 
-1. Extraer el ZIP del Sprint 01 y cargar **los archivos y carpetas internos** a la rama `desarrollo/sprint-01` (no subir solo el ZIP).
-2. Revisar el árbol cargado: `app.js`, `cliente.js`, `index.html`, `cliente.html`, `config.js`, `assets/`, `netlify/functions/`, migración SQL y documentación.
-3. Configurar **Supabase y Netlify de pruebas**, sin conectar todavía a producción.
-4. Probar pagos idempotentes y atómicos, RLS por rol y flujos de pedido.
-5. Completar vendedor, representante, producción, delivery, caja, stock y portal cliente.
-6. Integrar cambios aprobados a `main` solo después de pruebas.
+### Recetas de materiales
 
-## Seguridad
+- Migración `202610190021_forma_material_recipes.sql` aplicada a Supabase de pruebas.
+- `recipes.js` está incluido en `index.html`; `production.js` muestra el consumo previsto y confirma antes de terminar un trabajo.
+- La finalización del trabajo invoca el descuento de receta en la misma transacción, con bloqueo de stock e idempotencia.
+- Prueba transaccional ejecutada sobre el pedido de prueba #5 y revertida al finalizar:
+  - Con receta y stock suficiente: descontó la cantidad calculada y creó una aplicación y un movimiento de consumo.
+  - Reintento: informó que la receta ya estaba aplicada y no repitió el descuento.
+  - Stock insuficiente: bloqueó la finalización y revirtió el intento parcial.
+  - Sin receta: terminó sin crear consumos.
+- Verificación posterior: el pedido #5 continúa entregado; el trabajo continúa terminado; el stock sigue en 8; no quedaron recetas, aplicaciones ni consumos de la prueba.
 
-- Nunca subir `.env`, contraseñas, tokens, claves privadas ni volcados con datos personales.
-- En navegador, usar únicamente la clave pública de Supabase.
-- No conectar despliegue automático de producción ni aplicar la migración SQL hasta verificar el entorno de pruebas.
-- Los archivos `somos_forma_v3_0_1_blindaje.sql` y `01_PAGOS_ATOMICOS_PREPARACION.sql` son referencias de desarrollo, **no instrucciones de ejecución inmediata**.
+## Próximos pasos
+
+1. Verificar la versión publicada en el sitio de pruebas y confirmar qué rama o commit la alimenta. No asumir que Cloudflare Pages y Netlify publican el mismo código.
+2. Probar en la interfaz el alta de una receta y la vista previa en producción, usando únicamente datos de prueba acordados. La prueba de base de datos anterior no sustituye esta comprobación visual.
+3. Revisar permisos y flujos de caja, inventario, entregas y preventistas con sus roles; registrar como pendiente lo que no se haya probado.
+4. Avanzar con informes operativos y comerciales, luego de revisar qué métricas y tablas ya ofrece el sistema.
+
+## Reglas de seguridad
+
+- No editar ni desplegar a producción.
+- No modificar `main` durante el desarrollo.
+- No guardar claves privadas, tokens ni archivos `.env` en el repositorio.
+- Usar solo la clave pública de Supabase en el navegador.
+- No crear pedidos, pagos ni movimientos ficticios persistentes para probar. Preferir una transacción que se revierta cuando el caso lo permita.
