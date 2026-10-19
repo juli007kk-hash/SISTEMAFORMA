@@ -35,7 +35,9 @@ Ya se comprobó visualmente y con operaciones de prueba el flujo de pedidos, pag
 - Incluye pedidos y estados, cobros por medio de pago, productos vendidos, cierres de caja, producción, entregas, stock bajo y comisiones.
 - `reports.js` está integrado en la pestaña Admin y los archivos `index.html` y `app.js` conectan la nueva vista.
 - Validaciones ejecutadas: respuesta completa como administrador, rechazo del perfil vendedor, permiso denegado a `anon`, y sintaxis de los dos archivos JavaScript correcta.
-- Pendiente: probar la vista dentro de una sesión administrativa en el despliegue de pruebas. La URL directa `/reports.js` devolvió la pantalla inicial de la aplicación; esto no confirmó que el nuevo archivo se haya publicado.
+- Las capturas del 19/10 muestran que la pestaña Informes queda vacía. En `https://sistemaforma.pages.dev/reports.js` se recibe la pantalla de acceso en vez del archivo JavaScript, por lo que el sitio no está entregando ese recurso como módulo (puede ser un archivo ausente o una regla de fallback). El repositorio sí contiene `reports.js` y el script está referenciado en `index.html`.
+- Commit `b462b8f`: `app.js` ahora muestra un mensaje visible si el módulo no está disponible; ambos archivos pasaron comprobación de sintaxis.
+- Pendiente de publicación y comprobación: verificar en Cloudflare Pages qué rama/artefacto alimenta el sitio de pruebas, publicar todos los recursos necesarios y revisar Informes dentro de una sesión ADMIN.
 
 ## Próximos pasos
 
