@@ -1,0 +1,42 @@
+// SOMOS FORMA - Preventistas: gestión y seguimiento sin acceso directo a tablas administrativas.
+(function(){
+'use strict';
+const el=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Number(n||0).toLocaleString('es-AR',{maximumFractionDigits:2});
+let board=null,busy=false;
+async function rpc(name,data={}){if(!await ensureSession())throw Error('Iniciá sesión');return req('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(data)})}
+function notice(t,err=false){const x=el('repsNotice');if(x)x.innerHTML='<div class="'+(err?'err':'okmsg')+'">'+esc(t)+'</div>'}
+function render(){
+ const root=el('repsSection');if(!root)return;
+ const reps=board?.representatives||[],candidates=board?.candidates||[],orders=board?.orders||[],totals=board?.totals||{},admin=board?.role==='admin';
+ root.innerHTML='<div class="row"><h2>Preventistas</h2><button id="repsRefresh" class="btn w">Actualizar</button></div><div id="repsNotice"></div>'+
+ '<div class="kpiGrid">'+[['Activos',totals.active],['Inactivos',totals.inactive],['Pedidos',totals.orders],['Ventas',money(totals.sales)]].map(([t,v])=>'<div class="kpi"><div class="muted">'+t+'</div><b>'+esc(v||0)+'</b></div>').join('')+'</div>'+
+ (admin?'<div class="box"><h3>Habilitar o actualizar preventista</h3><p class="muted">Primero creá un usuario con rol Preventista desde Admin → Usuarios. Después asignale un código comercial único.</p>'+
+ '<div class="two"><div class="field"><label>Usuario</label><select id="repCandidate"><option value="">Seleccionar usuario</option>'+candidates.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(p.email)+'</option>').join('')+'</select></div>'+
+ '<div class="field"><label>Código de preventista</label><input id="repCode" maxlength="24" placeholder="FORMA-JUAN"></div></div>'+
+ '<div class="row"><label><input id="repActive" type="checkbox" checked> Habilitado para registrar pedidos</label><button id="repSave" class="btn y">Guardar preventista</button></div></div>':'')+
+ '<h3>Equipo comercial</h3>'+
+ (reps.length?reps.map(p=>'<div class="box"><div class="row" style="flex-wrap:wrap"><div><b>'+esc(p.name)+'</b><div class="muted">'+esc(p.email)+'</div><div>Código: <b>'+esc(p.referral_code)+'</b> · '+(p.active?'Habilitado':'Deshabilitado')+'</div></div><div style="text-align:right"><b>'+Number(p.orders_count||0)+' pedidos</b><div>'+money(p.sales_total)+'</div></div></div>'+
+ (admin?'<button class="btn w" data-rep-edit="'+esc(p.user_id)+'">Editar código / estado</button>':'')+'</div>').join(''):'<div class="box">Todavía no hay preventistas habilitados.</div>')+
+ '<h3>Pedidos atribuidos</h3>'+
+ (orders.length?orders.map(o=>'<div class="box"><div class="row" style="flex-wrap:wrap"><div><b>Pedido #'+esc(o.order_number)+'</b> · '+esc(o.customer_name||'Cliente')+'<div class="muted">'+esc(o.representative_name)+' · '+esc(o.referral_code)+' · '+new Date(o.created_at).toLocaleDateString('es-AR')+'</div></div><div style="text-align:right"><b>'+money(o.total)+'</b><div>'+esc(o.status.replaceAll('_',' '))+' · Saldo '+money(o.balance_due)+'</div></div></div></div>').join(''):'<div class="box">No hay pedidos asociados a preventistas.</div>')+
+ '<p class="muted">Los pedidos creados por un preventista habilitado se vinculan automáticamente a su código. Los totales no son comisiones ni ganancias.</p>';
+ el('repsRefresh').onclick=refresh;
+ if(admin){
+  el('repCandidate').onchange=()=>{const p=reps.find(x=>x.user_id===el('repCandidate').value);el('repCode').value=p?.referral_code||'';el('repActive').checked=p?.active??true};
+  root.querySelectorAll('[data-rep-edit]').forEach(b=>b.onclick=()=>{el('repCandidate').value=b.dataset.repEdit;el('repCandidate').onchange();el('repCandidate').scrollIntoView({behavior:'smooth',block:'center'})});
+  el('repSave').onclick=async()=>{
+   if(busy)return;
+   const user=el('repCandidate').value,code=el('repCode').value.trim().toUpperCase(),active=el('repActive').checked;
+   if(!user)return notice('Seleccioná un usuario con rol preventista.',true);
+   if(!/^[A-Z0-9_-]{4,24}$/.test(code))return notice('El código debe tener de 4 a 24 caracteres: letras, números, _ o -.',true);
+   busy=true;el('repSave').disabled=true;
+   try{await rpc('forma_representative_manage',{p_user_id:user,p_referral_code:code,p_active:active});await refresh();notice('Preventista actualizado.',false)}
+   catch(e){notice(e.message,true);el('repSave').disabled=false}finally{busy=false}
+  };
+ }
+}
+async function refresh(){const root=el('repsSection');if(!root)return;if(!board)root.innerHTML='<div class="notice">Cargando preventistas…</div>';try{board=await rpc('forma_representative_board');render()}catch(e){root.innerHTML='<div class="err">No se pudo cargar Preventistas: '+esc(e.message)+'</div>'}}
+window.loadRepresentatives=refresh;
+})();
