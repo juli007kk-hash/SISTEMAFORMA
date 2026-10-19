@@ -8,7 +8,8 @@ Sistema comercial y operativo de **SOMOS FORMA** (La Rioja, Argentina).
 - Rama de trabajo: `desarrollo/sprint-02-consolidacion`. Los cambios de este ciclo quedan en esta rama.
 - Producción permanece fuera de alcance: no cambiar `main`, el Supabase de producción ni el sitio de producción.
 - Supabase de pruebas: proyecto `exlrbhwrsqncxjrknpnn`.
-- Interfaz de pruebas conocida: https://sistemaforma.pages.dev/. La relación exacta entre ese despliegue y otros sitios de prueba no está confirmada; verificarla antes de atribuirle un commit.
+- Interfaz que muestran las capturas: https://sistemaforma.pages.dev/ (Cloudflare Pages). El archivo `/reports.js` no se entrega como JavaScript en ese sitio; una solicitud directa devuelve la pantalla de acceso.
+- Netlify de pruebas es un despliegue separado: su último deploy registrado es `6ad580b8f692e79a755a5636`, asociado a la rama `desarrollo/sprint-02-consolidacion` y al commit anterior `2683b1ba2aba5b00b1efbb2f9de142e7123cd29d`; la URL requiere inicio de sesión del equipo. No asumir que ambos sitios comparten artefacto o versión.
 
 ## Estado funcional
 
