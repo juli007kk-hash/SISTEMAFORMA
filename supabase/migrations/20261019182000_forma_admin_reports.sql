@@ -93,18 +93,16 @@ begin
       )
       from public.forma_production_jobs j
     ),
-    'delivery', (
-      select jsonb_build_object(
-        'delivered_in_period',count(*) filter (where d.delivered_at >= v_start and d.delivered_at < v_end),
-        'by_status',coalesce(jsonb_agg(jsonb_build_object('status',d.status,'count',d.count) order by d.status),'[]'::jsonb)
-      )
-      from (
-        select dj.status,count(*)::integer as count,
-          max(dj.delivered_at) as delivered_at
-        from public.forma_delivery_jobs dj
-        where dj.updated_at >= v_start and dj.updated_at < v_end
-        group by dj.status
-      ) d
+    'delivery', jsonb_build_object(
+      'delivered_in_period',(select count(*) from public.forma_delivery_jobs dj
+        where dj.status='delivered' and dj.delivered_at >= v_start and dj.delivered_at < v_end),
+      'by_status',(select coalesce(jsonb_agg(jsonb_build_object('status',d.status,'count',d.count) order by d.status),'[]'::jsonb)
+        from (
+          select dj.status,count(*)::integer as count
+          from public.forma_delivery_jobs dj
+          where dj.updated_at >= v_start and dj.updated_at < v_end
+          group by dj.status
+        ) d)
     ),
     'inventory', (
       with stock as (
