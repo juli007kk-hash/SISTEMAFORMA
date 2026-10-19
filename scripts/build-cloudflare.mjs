@@ -7,7 +7,7 @@ await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 const rootFiles = new Set([
   'index.html', 'cliente.html', 'app.js', 'config.js', 'inventory.js',
-  'delivery-guard.js', 'cash.js', 'production.js', 'recipes.js', 'delivery.js', 'representatives.js',
+  'delivery-guard.js', 'cash.js', 'production.js', 'recipes.js', 'reports.js', 'delivery.js', 'representatives.js',
   'cliente.js', 'manifest.json', 'sw.js', 'logo.png', 'favicon.ico'
 ]);
 const imageExt = new Set(['.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif', '.ico', '.avif']);
@@ -34,7 +34,7 @@ for (const folder of ['assets', 'img', 'images']) {
   try { if ((await stat(folder)).isDirectory()) await copyAssets(folder, join(out, folder)); }
   catch (e) { if (e.code !== 'ENOENT') throw e; }
 }
-for (const required of ['index.html', 'app.js', 'config.js', 'recipes.js', 'sw.js']) {
+for (const required of ['index.html', 'app.js', 'config.js', 'recipes.js', 'reports.js', 'sw.js']) {
   if (!(await readdir(out)).includes(required)) throw Error('Falta archivo obligatorio: ' + required);
 }
 await writeFile(join(out, '_headers'), [
