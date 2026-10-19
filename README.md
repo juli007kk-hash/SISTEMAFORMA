@@ -30,7 +30,7 @@ Ya se comprobó visualmente y con operaciones de prueba el flujo de pedidos, pag
 
 ## Informes operativos · primera versión · 19/10/2026
 
-- Migración `20261019182000_forma_admin_reports.sql` aplicada a Supabase de pruebas.
+- Migración `20261019172151_forma_admin_reports.sql` aplicada a Supabase de pruebas.
 - La consulta es de solo lectura, requiere rol ADMIN, limita el rango a 366 días y usa fechas locales de La Rioja.
 - Incluye pedidos y estados, cobros por medio de pago, productos vendidos, cierres de caja, producción, entregas, stock bajo y comisiones.
 - `reports.js` está integrado en la pestaña Admin y los archivos `index.html` y `app.js` conectan la nueva vista.
