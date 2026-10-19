@@ -19,3 +19,7 @@ jobs:
           node-version: '22'
       - name: Validar estructura
         run: node scripts/validar-repositorio.mjs
+      - name: Construir paquete Cloudflare Pages
+        run: node scripts/build-cloudflare.mjs
+      - name: Comprobar módulo de recetas publicado
+        run: test -s dist/recipes.js
