@@ -111,7 +111,7 @@
   }
   function validNumber(id,allowZero=true,decimals=3){
     const raw=document.getElementById(id).value.trim(),n=Number(raw);
-    if(raw===''||!Number.isFinite(n)||n<0||(!allowZero&&n===0)||Math.round(n*10**decimals)!==n*10**decimals)
+    if(raw===''||!Number.isFinite(n)||n<0||(!allowZero&&n===0)||Math.abs(Math.round(n*10**decimals)-n*10**decimals)>0.0000001)
       throw Error('Revisá el valor de '+id+': cantidad o importe inválido');
     return n;
   }
