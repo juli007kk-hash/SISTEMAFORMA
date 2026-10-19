@@ -69,7 +69,7 @@ function render(){
    const desc=p?.already_applied?'El consumo automático ya fue aplicado.':
     p?.configured?'Se descontarán automáticamente: '+m.filter(x=>Number(x.pending)>0).map(x=>x.pending+' '+x.unit+' de '+x.name).join('; ')+'.':
     'No hay receta configurada: NO se descontarán materiales.';
-   if(!confirm('¿Marcar este trabajo como terminado?\\n'+desc))return;
+   if(!confirm('¿Marcar este trabajo como terminado?\n'+desc))return;
  }
  busy=true;b.disabled=true;
  try{await rpc('forma_production_update',{p_job_id:id,p_status:status,p_assigned_to:assigned||null,p_due_at:due?new Date(due).toISOString():null,p_notes:note});await refresh();notify('Avance de producción guardado.',false)}
