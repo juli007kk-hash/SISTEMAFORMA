@@ -13,10 +13,11 @@ let data=null,busy=false;
 async function rpc(from,to){await ensureSession();return req('/rest/v1/rpc/forma_admin_reports',{method:'POST',body:JSON.stringify({p_from:from,p_to:to})})}
 function card(label,value,sub=''){return '<div class="kpi"><div class="muted">'+esc(label)+'</div><b>'+esc(value)+'</b>'+(sub?'<div class="muted">'+esc(sub)+'</div>':'')+'</div>'}
 function rows(items,render){return items?.length?items.map(render).join(''):'<tr><td colspan="3" class="muted">Sin datos para este período.</td></tr>'}
+function list(items,renderItem,emptyText){return items?.length?items.map(renderItem).join(''):'<div class="muted">'+esc(emptyText)+'</div>'}
 function render(){
  const root=$r('adminReports');if(!root)return;
  const d=data||{},s=d.sales||{},p=d.payments||{},cashData=d.cash||{},prod=d.production||{},del=d.delivery||{},inv=d.inventory||{},com=d.commissions||{};
- root.innerHTML='<div class="box"><h3>Informes operativos</h3><p class="muted">Datos de prueba en modo lectura. Los pedidos se agrupan por fecha de creación; los cobros por fecha de pago. Las alertas de stock y la cola de producción muestran el estado actual.</p>'+
+ root.innerHTML='<div class="box"><h3>Informes operativos</h3><p class="muted">Los pedidos se agrupan por fecha de creación; los cobros por fecha de pago. Las alertas de stock y la cola de producción muestran el estado actual.</p>'+
  '<div class="two"><div class="field"><label>Desde</label><input id="reportFrom" type="date" value="'+esc(d.meta?.from||monthStart())+'"></div><div class="field"><label>Hasta</label><input id="reportTo" type="date" value="'+esc(d.meta?.to||today())+'"></div></div>'+
  '<button class="btn y" id="reportRun" '+(busy?'disabled':'')+'>Consultar período</button><span class="muted" style="margin-left:10px">'+(d.meta?'Período: '+esc(d.meta.from)+' al '+esc(d.meta.to)+' · hora local de La Rioja':'')+'</span><div id="reportMessage" role="status" aria-live="polite"></div></div>'+
  (data?'<div class="kpiGrid">'+
@@ -27,12 +28,12 @@ function render(){
  card('Ticket promedio',cash(s.average_ticket),'Sin pedidos cancelados')+
  card('Diferencia de caja',cash(cashData.difference_total),qty(cashData.closed_shifts)+' cierres')+
  '</div>'+
- '<div class="two"><div class="box"><h3>Pedidos por estado</h3><div class="adminList">'+(d.orders_by_status||[]).map(x=>'<div class="adminRow row"><span>'+esc(x.status)+'</span><b>'+qty(x.count)+'</b></div>').join('')||'<div class="muted">Sin pedidos para este período.</div>'+'</div></div>'+
- '<div class="box"><h3>Cobros por medio</h3><div class="adminList">'+(p.by_method||[]).map(x=>'<div class="adminRow row"><span>'+esc(x.method)+' · '+qty(x.count)+' pagos</span><b>'+cash(x.amount)+'</b></div>').join('')||'<div class="muted">Sin cobros para este período.</div>'+'</div></div></div>'+
- '<div class="box"><h3>Productos más vendidos</h3><div class="adminList">'+(d.top_products||[]).map(x=>'<div class="adminRow row"><span>'+esc(x.product)+' · '+qty(x.quantity)+' unidades</span><b>'+cash(x.amount)+'</b></div>').join('')||'<div class="muted">Sin productos vendidos en este período.</div>'+'</div></div>'+
+ '<div class="two"><div class="box"><h3>Pedidos por estado</h3><div class="adminList">'+list(d.orders_by_status,x=>'<div class="adminRow row"><span>'+esc(x.status)+'</span><b>'+qty(x.count)+'</b></div>','Sin pedidos para este período.')+'</div></div>'+
+ '<div class="box"><h3>Cobros por medio</h3><div class="adminList">'+list(p.by_method,x=>'<div class="adminRow row"><span>'+esc(x.method)+' · '+qty(x.count)+' pagos</span><b>'+cash(x.amount)+'</b></div>','Sin cobros para este período.')+'</div></div></div>'+
+ '<div class="box"><h3>Productos más vendidos</h3><div class="adminList">'+list(d.top_products,x=>'<div class="adminRow row"><span>'+esc(x.product)+' · '+qty(x.quantity)+' unidades</span><b>'+cash(x.amount)+'</b></div>','Sin productos vendidos en este período.')+'</div></div>'+
  '<div class="two"><div class="box"><h3>Producción</h3><div class="adminRow row"><span>Trabajos terminados en el período</span><b>'+qty(prod.completed_in_period)+'</b></div><div class="adminRow row"><span>Duración promedio</span><b>'+qty(prod.average_hours)+' h</b></div><div class="adminRow row"><span>Trabajos activos pendientes</span><b>'+qty(prod.active_backlog)+'</b></div></div>'+
  '<div class="box"><h3>Entregas y preventistas</h3><div class="adminRow row"><span>Entregas completadas en el período</span><b>'+qty(del.delivered_in_period)+'</b></div><div class="adminRow row"><span>Comisiones generadas</span><b>'+cash(com.amount)+'</b></div><div class="muted">Comisiones del período: '+qty(com.count)+'</div></div></div>'+
- '<div class="box"><h3>Stock bajo o agotado · estado actual</h3><div class="adminList">'+(inv.low_stock||[]).map(x=>'<div class="adminRow row"><span>'+esc(x.item)+' · mínimo '+qty(x.minimum)+' '+esc(x.unit)+'</span><b>'+qty(x.quantity)+' '+esc(x.unit)+'</b></div>').join('')||'<div class="okmsg">No hay insumos activos en mínimo o agotados.</div>'+'</div></div>'
+ '<div class="box"><h3>Stock bajo o agotado · estado actual</h3><div class="adminList">'+list(inv.low_stock,x=>'<div class="adminRow row"><span>'+esc(x.item)+' · mínimo '+qty(x.minimum)+' '+esc(x.unit)+'</span><b>'+qty(x.quantity)+' '+esc(x.unit)+'</b></div>','No hay insumos activos en mínimo o agotados.')+'</div></div>'
  :'<div class="box muted">Elegí un período y consultá para ver el informe.</div>');
  const btn=$r('reportRun');if(btn)btn.onclick=load;
 }
