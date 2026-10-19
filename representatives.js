@@ -4,12 +4,13 @@
 const el=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'$'+Number(n||0).toLocaleString('es-AR',{maximumFractionDigits:2});
-let board=null,busy=false;
+let board=null,commissions=null,busy=false;
 async function rpc(name,data={}){if(!await ensureSession())throw Error('Iniciá sesión');return req('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(data)})}
 function notice(t,err=false){const x=el('repsNotice');if(x)x.innerHTML='<div class="'+(err?'err':'okmsg')+'">'+esc(t)+'</div>'}
 function render(){
  const root=el('repsSection');if(!root)return;
  const reps=board?.representatives||[],candidates=board?.candidates||[],orders=board?.orders||[],totals=board?.totals||{},admin=board?.role==='admin';
+ const terms=commissions?.terms||[],commissionOrders=commissions?.orders||[],cs=commissions?.summary||{};
  root.innerHTML='<div class="row"><h2>Preventistas</h2><button id="repsRefresh" class="btn w">Actualizar</button></div><div id="repsNotice"></div>'+
  '<div class="kpiGrid">'+[['Activos',totals.active],['Inactivos',totals.inactive],['Pedidos',totals.orders],['Ventas',money(totals.sales)]].map(([t,v])=>'<div class="kpi"><div class="muted">'+t+'</div><b>'+esc(v||0)+'</b></div>').join('')+'</div>'+
  (admin?'<div class="box"><h3>Habilitar o actualizar preventista</h3><p class="muted">Primero creá un usuario con rol Preventista desde Admin → Usuarios. Después asignale un código comercial único.</p>'+
@@ -21,11 +22,39 @@ function render(){
  (admin?'<button class="btn w" data-rep-edit="'+esc(p.user_id)+'">Editar código / estado</button>':'')+'</div>').join(''):'<div class="box">Todavía no hay preventistas habilitados.</div>')+
  '<h3>Pedidos atribuidos</h3>'+
  (orders.length?orders.map(o=>'<div class="box"><div class="row" style="flex-wrap:wrap"><div><b>Pedido #'+esc(o.order_number)+'</b> · '+esc(o.customer_name||'Cliente')+'<div class="muted">'+esc(o.representative_name)+' · '+esc(o.referral_code)+' · '+new Date(o.created_at).toLocaleDateString('es-AR')+'</div></div><div style="text-align:right"><b>'+money(o.total)+'</b><div>'+esc(o.status.replaceAll('_',' '))+' · Saldo '+money(o.balance_due)+'</div></div></div></div>').join(''):'<div class="box">No hay pedidos asociados a preventistas.</div>')+
- '<p class="muted">Los pedidos creados por un preventista habilitado se vinculan automáticamente a su código. Los totales no son comisiones ni ganancias.</p>';
+ '<p class="muted">Los pedidos creados por un preventista habilitado se vinculan automáticamente a su código. Los totales no son comisiones ni ganancias.</p>'+
+ '<h3>Control de comisiones</h3>'+
+ '<div class="kpiGrid">'+[['Pedidos elegibles',cs.eligible_orders],['Comisión estimada',money(cs.estimated_total)]].map(([t,v])=>'<div class="kpi"><div class="muted">'+t+'</div><b>'+esc(v||0)+'</b></div>').join('')+'</div>'+
+ '<p class="muted">Las comisiones son estimaciones, no pagos. Se calculan sobre el subtotal (sin envío ni recargo) de pedidos entregados y totalmente cobrados, con la tasa vigente cuando se creó cada pedido. Los cambios de tasa no son retroactivos.</p>'+
+ (admin?'<div class="box"><h3>Configurar tasa comercial</h3><p class="muted">No hay un porcentaje predeterminado. Solo administración puede establecerlo. La nueva tasa se aplica a pedidos futuros; suspenderla no elimina el historial.</p>'+
+ '<div class="two"><div class="field"><label>Preventista</label><select id="commissionRep"><option value="">Seleccionar</option>'+reps.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(p.referral_code)+'</option>').join('')+'</select></div>'+
+ '<div class="field"><label>Porcentaje sobre subtotal</label><input id="commissionRate" type="number" min="0" max="100" step="0.001" placeholder="Sin definir"></div></div>'+
+ '<div class="row" style="flex-wrap:wrap"><label><input id="commissionPause" type="checkbox"> Suspender comisión para nuevos pedidos</label><button id="commissionSave" class="btn y">Guardar nueva tasa</button></div><div id="commissionNotice"></div></div>':'')+
+ (terms.length?'<div class="box"><b>Historial de tasas</b>'+terms.map(t=>'<div class="row" style="flex-wrap:wrap;margin-top:8px"><span>'+esc(t.representative_name)+' · '+esc(t.rate_pct===null?'Suspendida':t.rate_pct+'%')+'</span><span class="muted">Desde '+new Date(t.effective_from).toLocaleString('es-AR')+(t.effective_until?' hasta '+new Date(t.effective_until).toLocaleString('es-AR'):' · vigente')+'</span></div>').join('')+'</div>':'<div class="box">No hay porcentajes de comisión configurados.</div>')+
+ '<h3>Liquidación informativa por pedido</h3>'+
+ (commissionOrders.length?commissionOrders.map(o=>'<div class="box"><div class="row" style="flex-wrap:wrap"><div><b>Pedido #'+esc(o.order_number)+'</b> · '+esc(o.representative_name)+'<div class="muted">'+esc(o.status)+' · '+esc(o.commission_status.replaceAll('_',' '))+' · '+(o.rate_pct===null?'Sin tasa':o.rate_pct+'%')+'</div></div><div style="text-align:right"><b>'+money(o.commission_estimate)+'</b><div class="muted">Subtotal '+money(o.subtotal)+'</div></div></div></div>').join(''):'<div class="box">Sin pedidos para calcular comisiones.</div>');
  el('repsRefresh').onclick=refresh;
  if(admin){
   el('repCandidate').onchange=()=>{const p=reps.find(x=>x.user_id===el('repCandidate').value);el('repCode').value=p?.referral_code||'';el('repActive').checked=p?.active??true};
   root.querySelectorAll('[data-rep-edit]').forEach(b=>b.onclick=()=>{el('repCandidate').value=b.dataset.repEdit;el('repCandidate').onchange();el('repCandidate').scrollIntoView({behavior:'smooth',block:'center'})});
+  el('commissionRep').onchange=()=>{
+   const id=el('commissionRep').value,term=terms.find(t=>t.representative_id===id && !t.effective_until);
+   el('commissionRate').value=term?.rate_pct??'';
+   el('commissionPause').checked=!!term&&term.rate_pct===null;
+  };
+  el('commissionPause').onchange=()=>{el('commissionRate').disabled=el('commissionPause').checked};
+  el('commissionSave').onclick=async()=>{
+   if(busy)return;
+   const rep=el('commissionRep').value,paused=el('commissionPause').checked,raw=el('commissionRate').value.trim();
+   const n=Number(raw);
+   const box=el('commissionNotice');
+   if(!rep){box.textContent='Seleccioná un preventista.';return}
+   if(!paused&&(raw===''||!Number.isFinite(n)||n<0||n>100||Math.round(n*1000)!==n*1000)){box.textContent='Ingresá un porcentaje válido (0 a 100, hasta 3 decimales), o suspendé la tasa.';return}
+   if(!confirm(paused?'¿Suspender comisiones para los pedidos futuros de este preventista?':'¿Aplicar '+n+'% a los pedidos futuros de este preventista? No modifica pedidos anteriores.'))return;
+   busy=true;el('commissionSave').disabled=true;
+   try{await rpc('forma_representative_set_commission',{p_representative_id:rep,p_rate_pct:paused?null:n});await refresh();notice('Condición comercial actualizada. No se generaron pagos.')}
+   catch(e){box.textContent=e.message;el('commissionSave').disabled=false}finally{busy=false}
+  };
   el('repSave').onclick=async()=>{
    if(busy)return;
    const user=el('repCandidate').value,code=el('repCode').value.trim().toUpperCase(),active=el('repActive').checked;
@@ -37,6 +66,6 @@ function render(){
   };
  }
 }
-async function refresh(){const root=el('repsSection');if(!root)return;if(!board)root.innerHTML='<div class="notice">Cargando preventistas…</div>';try{board=await rpc('forma_representative_board');render()}catch(e){root.innerHTML='<div class="err">No se pudo cargar Preventistas: '+esc(e.message)+'</div>'}}
+async function refresh(){const root=el('repsSection');if(!root)return;if(!board)root.innerHTML='<div class="notice">Cargando preventistas…</div>';try{[board,commissions]=await Promise.all([rpc('forma_representative_board'),rpc('forma_representative_commissions')]);render()}catch(e){root.innerHTML='<div class="err">No se pudo cargar Preventistas: '+esc(e.message)+'</div>'}}
 window.loadRepresentatives=refresh;
 })();
