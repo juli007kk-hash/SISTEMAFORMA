@@ -25,12 +25,37 @@ function msg(el,t,c='notice'){el.innerHTML=t?`<div class="${c}">${t}</div>`:''}
 function authHeaders(extra={}){return {apikey:SKEY,Authorization:'Bearer '+(session?.access_token||SKEY),'Content-Type':'application/json',...extra}}
 async function req(path,opt={}){const r=await fetch(SURL+path,{...opt,headers:authHeaders(opt.headers||{})});const tx=await r.text();let d=null;try{d=tx?JSON.parse(tx):null}catch{d=tx}if(!r.ok)throw Error(typeof d==='string'?d:JSON.stringify(d));return d}
 async function login(email,password){const r=await fetch(SURL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SKEY,'Content-Type':'application/json'},body:JSON.stringify({email,password})});const d=await r.json();if(!r.ok)throw Error(d.msg||d.error_description||'Error de acceso');session=d;STORE.set('forma_session',d)}
-async function refreshSession(){if(!session?.refresh_token)return false;try{const r=await fetch(SURL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SKEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});const d=await r.json();if(!r.ok)throw Error();session=d;STORE.set('forma_session',d);return true}catch{session=null;STORE.del('forma_session');return false}}
+async function refreshSession(){
+ if(!session?.refresh_token)return false;
+ let r;try{r=await fetch(SURL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SKEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});}
+ catch(e){throw e}
+ if(!r.ok){if(r.status>=500||r.status===429)throw Error('Servicio de acceso temporalmente no disponible');session=null;STORE.del('forma_session');return false}
+ const d=await r.json();session=d;STORE.set('forma_session',d);return true;
+}
 async function ensureSession(){if(!session)return false;if(session.expires_at && session.expires_at*1000<Date.now()+60000)return refreshSession();return true}
-function network(){const p=STORE.get('forma_pending_orders',[]).length;$('networkStatus').textContent=navigator.onLine?(p?`Online · ${p} pendientes`:'Online'):`Offline · ${p} pendientes`;$('networkStatus').className='status '+(navigator.onLine?'ok':'off')}
+function pendingForUser(){return STORE.get('forma_pending_orders',[]).filter(x=>x.actor_id===session?.user?.id)}
+function network(){
+ const list=pendingForUser(),p=list.length,errors=list.filter(x=>x.last_error).length;
+ $('networkStatus').textContent=(navigator.onLine?'Online':'Offline')+(p?' · '+p+' pendientes':'')+(errors?' · '+errors+' para revisar':'');
+ $('networkStatus').className='status '+(navigator.onLine?'ok':'off');
+ $('networkStatus').title=errors?'Hay pedidos pendientes que requieren revisión. Usá Sincronizar para ver el detalle.':'Los pedidos pendientes se conservan en este dispositivo.';
+}
 
-async function loadProfile(){await ensureSession();const p=await req('/rest/v1/profiles?id=eq.'+encodeURIComponent(session.user.id)+'&select=*');profile=p?.[0]||{role:'seller',display_name:session.user.email};$('roleBadge').textContent=roleLabel(profile.role);$('adminBtn').classList.toggle('hide',profile.role!=='admin');$('cashBtn').classList.toggle('hide',profile.role!=='admin');$('productionBtn').classList.toggle('hide',!['admin','seller','production'].includes(profile.role));$('deliveryBtn').classList.toggle('hide',!['admin','seller','delivery'].includes(profile.role));$('repsBtn').classList.toggle('hide',!['admin','representative'].includes(profile.role));$('brandSub').textContent=(profile.display_name||session.user.email)+' · '+({admin:'Administrador',seller:'Vendedor interno',production:'Producción',delivery:'Repartidor',representative:'Preventista'})[profile.role]||profile.role}
-async function loadData(){try{[cats,prods,vars,methods]=await Promise.all([req('/rest/v1/categories?select=*&active=eq.true&order=sort_order.asc'),req('/rest/v1/products?select=*&active=eq.true&order=sort_order.asc'),req('/rest/v1/product_variants?select=*&active=eq.true&order=sort_order.asc'),req('/rest/v1/payment_methods?select=*&active=eq.true&order=sort_order.asc')]);const s=await req('/rest/v1/app_settings?select=*');settings=Object.fromEntries(s.map(x=>[x.key,x.value]));STORE.set('forma_catalog_cache',{cats,prods,vars,methods,settings})}catch(e){const c=STORE.get('forma_catalog_cache');if(!c)throw e;({cats,prods,vars,methods,settings}=c)}renderAll();network()}
+async function loadProfile(){
+ const userId=session?.user?.id;if(!userId)throw Error('Iniciá sesión');
+ const key='forma_profile_'+userId;
+ try{
+  if(!await ensureSession())throw Error('Iniciá sesión');
+  const p=await req('/rest/v1/profiles?id=eq.'+encodeURIComponent(userId)+'&select=*');
+  if(!p?.[0]?.active){STORE.del(key);throw Error('Tu perfil no está habilitado');}
+  profile=p[0];STORE.set(key,profile);
+ }catch(e){
+  const cached=STORE.get(key);
+  if(!isNetworkFailure(e)||!cached?.active||cached.id!==userId)throw e;
+  profile=cached;
+ }
+$('roleBadge').textContent=roleLabel(profile.role);$('adminBtn').classList.toggle('hide',profile.role!=='admin');$('cashBtn').classList.toggle('hide',profile.role!=='admin');$('productionBtn').classList.toggle('hide',!['admin','seller','production'].includes(profile.role));$('deliveryBtn').classList.toggle('hide',!['admin','seller','delivery'].includes(profile.role));$('repsBtn').classList.toggle('hide',!['admin','representative'].includes(profile.role));$('brandSub').textContent=(profile.display_name||session.user.email)+' · '+({admin:'Administrador',seller:'Vendedor interno',production:'Producción',delivery:'Repartidor',representative:'Preventista'})[profile.role]||profile.role}
+async function loadData(){try{[cats,prods,vars,methods]=await Promise.all([req('/rest/v1/categories?select=*&active=eq.true&order=sort_order.asc'),req('/rest/v1/products?select=*&active=eq.true&order=sort_order.asc'),req('/rest/v1/product_variants?select=*&active=eq.true&order=sort_order.asc'),req('/rest/v1/payment_methods?select=*&active=eq.true&order=sort_order.asc')]);const s=await req('/rest/v1/app_settings?select=*');settings=Object.fromEntries(s.map(x=>[x.key,x.value]));STORE.set('forma_catalog_cache',{cats,prods,vars,methods,settings})}catch(e){const c=STORE.get('forma_catalog_cache');if(!c)throw e;({cats,prods,vars,methods,settings}=c)}renderAll();network();if(navigator.serviceWorker&&navigator.onLine)navigator.serviceWorker.ready.then(reg=>reg.active?.postMessage({type:'CACHE_CATALOG_IMAGES',urls:[...new Set(prods.map(productImage))]})).catch(()=>{});}
 function renderAll(){renderChips();renderGrid();renderCart();renderDelivery()}
 
 function renderChips(){const list=[{name:'Más vendidos',slug:'mas-vendidos'},...cats.filter(c=>c.slug!=='mas-vendidos')];$('chips').innerHTML=list.map(c=>`<button class="chip ${active===c.slug?'on':''}" data-c="${c.slug}">${c.name}</button>`).join('');$('chips').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{active=b.dataset.c;$('sectionTitle').textContent=b.textContent;renderChips();renderGrid()})}
@@ -50,10 +75,70 @@ function checkout(){const n=nums();$('subtotal').textContent=money(n.sub);$('del
 function openCart(){renderCart();$('cartOverlay').classList.add('open')}function closeOv(id){$(id).classList.remove('open')}window.closeOv=closeOv;$('cartBtn').onclick=openCart;
 
 function orderPayload(){const n=nums();return{customer:{full_name:$('customerName').value.trim(),phone:$('customerPhone').value.trim()||null,instagram:$('customerInstagram').value.trim()||null,email:$('customerEmail').value.trim()||null,address:$('customerAddress').value.trim()||null},order:{status:$('newOrderStatus').value,delivery_type:n.del?'delivery':'retiro',delivery_amount:n.del,subtotal:n.sub,surcharge_amount:n.sur,total:n.tot,deposit_required:n.dep,paid_amount:n.paid,balance_due:Math.max(0,n.tot-n.paid),notes:(($('urgentCheck')?.checked?'[URGENTE] ':'')+$('notes').value.trim()).trim()||null},items:cart.map(({uid,...i})=>i),payment_method_id:$('paymentSelect').value||null}}
-async function submitPayload(p,requestId){await ensureSession();if(!session?.access_token)throw Error('Iniciá sesión para guardar el pedido');const result=await req('/rest/v1/rpc/forma_create_order',{method:'POST',body:JSON.stringify({p_payload:p,p_request_id:requestId})});return result}
-$('createOrderBtn').onclick=async()=>{if(!cart.length)return msg($('checkoutMsg'),'Agregá productos.','err');if(!$('customerName').value.trim())return msg($('checkoutMsg'),'Ingresá el nombre del cliente.','err');const p=orderPayload();if(Number(p.order.paid_amount)>Number(p.order.total)+0.001)return msg($('checkoutMsg'),'El pago ingresado no puede superar el total del pedido.','err');$('createOrderBtn').disabled=true;try{if(!navigator.onLine)throw Error('offline');const requestId=crypto.randomUUID();const ord=await submitPayload(p,requestId);msg($('checkoutMsg'),'Pedido #'+ord.order_number+' creado correctamente.','okmsg');cart=[];STORE.set('forma_cart',cart);renderCart();if($('urgentCheck'))$('urgentCheck').checked=false;setTimeout(()=>{closeOv('cartOverlay');showSection('orders')},900)}catch(e){if(isNetworkFailure(e)){const q=STORE.get('forma_pending_orders',[]);q.push({id:requestId,created_at:new Date().toISOString(),payload:p});STORE.set('forma_pending_orders',q);msg($('checkoutMsg'),'Sin conexión: pedido guardado localmente para sincronizar.','notice');cart=[];STORE.set('forma_cart',cart);renderCart()}else{msg($('checkoutMsg'),'No se pudo crear el pedido. Revisá los datos o intentá nuevamente.','err')}}finally{$('createOrderBtn').disabled=false;network()}}
-async function syncPending(){if(!navigator.onLine)return;let q=STORE.get('forma_pending_orders',[]),left=[];for(const x of q){try{await submitPayload(x.payload,x.id)}catch{left.push(x)}}STORE.set('forma_pending_orders',left);network();if(!left.length&&$('ordersSection')&&!$('ordersSection').classList.contains('hide'))loadOrders()}
-$('syncBtn').onclick=syncPending;
+async function submitPayload(p,requestId,actorId=session?.user?.id){
+ if(!actorId||session?.user?.id!==actorId)throw Error('El pedido pertenece a otra cuenta');
+ if(!await ensureSession()||!session?.access_token||session.user.id!==actorId)throw Error('Iniciá sesión con la cuenta que creó el pedido');
+ return req('/rest/v1/rpc/forma_create_order',{method:'POST',body:JSON.stringify({p_payload:p,p_request_id:requestId})});
+}
+function removePending(id){STORE.set('forma_pending_orders',STORE.get('forma_pending_orders',[]).filter(x=>x.id!==id))}
+function pendingError(e){
+ const raw=String(e?.message||e);
+ if(/PRICE_CHANGED|DELIVERY_PRICE_CHANGED/.test(raw))return 'Cambió un precio. El pedido sigue guardado y requiere revisión.';
+ if(/PREVENTISTA_NO_HABILITADO|FORBIDDEN/.test(raw))return 'La cuenta no está habilitada para enviar pedidos.';
+ if(/sesión|cuenta/.test(raw))return 'Iniciá sesión con la cuenta que creó el pedido.';
+ return 'No se pudo enviar. El pedido sigue guardado para reintentar.';
+}
+$('createOrderBtn').onclick=async()=>{
+ if(!cart.length)return msg($('checkoutMsg'),'Agregá productos.','err');
+ if(!$('customerName').value.trim())return msg($('checkoutMsg'),'Ingresá el nombre del cliente.','err');
+ const p=orderPayload(),actorId=session?.user?.id,requestId=crypto.randomUUID();
+ if(!actorId)return msg($('checkoutMsg'),'Iniciá sesión para guardar el pedido.','err');
+ if(Number(p.order.paid_amount)>Number(p.order.total)+0.001)return msg($('checkoutMsg'),'El pago ingresado no puede superar el total del pedido.','err');
+ $('createOrderBtn').disabled=true;
+ let queued=false;
+ try{
+  const queue=STORE.get('forma_pending_orders',[]);
+  queue.push({id:requestId,actor_id:actorId,created_at:new Date().toISOString(),payload:p});
+  STORE.set('forma_pending_orders',queue);queued=true;
+  cart=[];STORE.set('forma_cart',cart);renderCart();
+  if($('urgentCheck'))$('urgentCheck').checked=false;
+  if(!navigator.onLine){msg($('checkoutMsg'),'Pedido guardado en este dispositivo. Se enviará con tu cuenta al recuperar conexión.','notice');return}
+  const ord=await submitPayload(p,requestId,actorId);
+  removePending(requestId);
+  msg($('checkoutMsg'),'Pedido #'+ord.order_number+' creado correctamente.','okmsg');
+  setTimeout(()=>{closeOv('cartOverlay');showSection('orders')},900);
+ }catch(e){
+  if(queued){
+   const queue=STORE.get('forma_pending_orders',[]),entry=queue.find(x=>x.id===requestId);
+   if(entry){entry.last_error=isNetworkFailure(e)?null:pendingError(e);try{STORE.set('forma_pending_orders',queue)}catch{}}
+   msg($('checkoutMsg'),isNetworkFailure(e)?'Pedido guardado localmente. Reintentá sincronizar; no lo cargues otra vez.':pendingError(e),'notice');
+  }else msg($('checkoutMsg'),'No se pudo guardar en este dispositivo. El carrito se conserva; liberá espacio antes de continuar.','err');
+ }finally{$('createOrderBtn').disabled=false;network()}
+}
+let syncingPending=false;
+async function syncPending(){
+ if(!navigator.onLine||syncingPending||!session?.user?.id)return;
+ syncingPending=true;
+ const actorId=session.user.id,queue=pendingForUser();
+ try{
+  for(const entry of queue){
+   if(session?.user?.id!==actorId)break;
+   try{await submitPayload(entry.payload,entry.id,actorId);removePending(entry.id)}
+   catch(e){
+    const latest=STORE.get('forma_pending_orders',[]),saved=latest.find(x=>x.id===entry.id&&x.actor_id===actorId);
+    if(saved){saved.last_error=isNetworkFailure(e)?null:pendingError(e);STORE.set('forma_pending_orders',latest);}
+    if(isNetworkFailure(e))break;
+   }
+  }
+ }finally{syncingPending=false;network()}
+ if(!pendingForUser().length&&$('ordersSection')&&!$('ordersSection').classList.contains('hide'))loadOrders();
+}
+$('syncBtn').onclick=async()=>{
+ await syncPending();
+ const pending=pendingForUser(),unowned=STORE.get('forma_pending_orders',[]).filter(x=>!x.actor_id);
+ alert(pending.length?pending.length+' pedido(s) siguen guardados. '+(pending.find(x=>x.last_error)?.last_error||'Se enviarán al recuperar conexión.'):'No tenés pedidos pendientes de envío.');
+ if(unowned.length)alert('Hay '+unowned.length+' pedido(s) de una versión anterior sin cuenta identificada. Se conservan sin enviar para evitar atribuirlos a otro usuario.');
+};
 
 const statuses=['todos','presupuesto','esperando_confirmacion','confirmado','en_produccion','listo','enviado','entregado','cancelado'];
 function renderOrderFilters(){const labels={todos:'Todos',presupuesto:'Presupuesto',esperando_confirmacion:'Esperando',confirmado:'Confirmado',en_produccion:'Producción',listo:'Listos',enviado:'Enviados',entregado:'Entregados',cancelado:'Cancelados'};$('orderFilters').innerHTML=statuses.map(s=>`<button class="tab ${orderFilter===s?'on':''}" data-of="${s}">${labels[s]}</button>`).join('');$('orderFilters').querySelectorAll('[data-of]').forEach(b=>b.onclick=()=>{orderFilter=b.dataset.of;renderOrderFilters();loadOrders()})}
@@ -115,4 +200,7 @@ async function deleteUser(id){if(!confirm('¿Desactivar este usuario? Se conserv
 
 $('loginBtn').onclick=async()=>{msg($('loginMsg'),'');$('loginBtn').disabled=true;$('loginBtn').textContent='Ingresando…';try{await login($('email').value.trim(),$('password').value);await start()}catch(e){msg($('loginMsg'),e.message,'err')}finally{$('loginBtn').disabled=false;$('loginBtn').textContent='Ingresar'}};$('logoutBtn').onclick=()=>{STORE.del('forma_session');location.reload()};document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeOv(b.dataset.close));document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)closeOv(o.id)}));
 async function start(){$('loginView').classList.add('hide');$('appView').classList.remove('hide');$('nav').classList.remove('hide');await loadProfile();await loadData();await syncPending()}
-window.addEventListener('online',()=>{network();syncPending()});window.addEventListener('offline',network);network();if(session)start().catch(()=>{STORE.del('forma_session');location.reload()});if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.addEventListener('online',()=>{network();syncPending()});window.addEventListener('offline',network);network();if(session)start().catch(e=>{
+ $('appView').classList.add('hide');$('nav').classList.add('hide');$('loginView').classList.remove('hide');
+ msg($('loginMsg'),isNetworkFailure(e)?'Para preparar el uso sin internet, iniciá sesión una vez con conexión.':'No se pudo abrir la cuenta. Verificá tu conexión o volvé a iniciar sesión.','err');
+});if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
