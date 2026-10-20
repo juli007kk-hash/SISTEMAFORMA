@@ -59,9 +59,27 @@ Ya se comprobó visualmente y con operaciones de prueba el flujo de pedidos, pag
 - Asesores de seguridad ejecutados: las RPC usan SECURITY DEFINER para operar con tablas cerradas por RLS; se verificaron los controles de acceso de Delivery. La revisión de permisos del resto de módulos continúa pendiente. Referencia: https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable
 - El asesor informa protección de contraseñas filtradas desactivada; revisar antes de la puesta en producción: https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
 
+## Preventistas y trabajo sin conexión · 20/10/2026
+
+- Migración `20261020174348_forma_representative_access_guards.sql` aplicada únicamente al Supabase de pruebas. Las cuatro RPC de preventistas y tasas rechazan sesiones sin perfil activo.
+- Pruebas reversibles en `supabase/tests/representative_integrity.sql`: habilitación; tasa idempotente; atribución del pedido; comisión sobre subtotal; cambios/suspensión no retroactivos; cancelación sin comisión; aislamiento entre preventistas; rechazo de administración por un preventista y de pedidos de preventistas deshabilitados; rechazo de perfiles ausentes/inactivos.
+- No se configuraron tasas comerciales reales ni se habilitaron usuarios reales. Después del rollback quedan 6 pedidos, 3 usuarios, 0 preventistas y 0 tasas.
+- Corregido fallo de `requestId` fuera de alcance que impedía guardar pedidos offline.
+- Los pedidos se guardan antes de enviarlos, con identificador estable y propietario. Los reintentos usan ese identificador y la RPC existente valida idempotencia.
+- La sincronización evita ejecuciones simultáneas en la misma pestaña y vuelve a leer la cola al retirar un pedido confirmado, conservando nuevas entradas. No envía pendientes de otra cuenta ni entradas antiguas sin propietario.
+- Una respuesta perdida conserva el pedido. Un rechazo HTTP 4xx durante la creación restaura el carrito si continúa vacío y la cuenta es la misma.
+- Perfil offline guardado por usuario únicamente tras una consulta online de un perfil activo. Un fallo de red al renovar sesión no elimina las credenciales. Esto permite preparar pedidos offline, pero el servidor vuelve a comprobar permisos al sincronizar.
+- Preventistas muestra los pendientes locales y sus errores. Las comisiones se consultan online.
+- Service worker actualizado: prepara los 10 scripts exactos referenciados por index.html, incluidos sus parámetros de versión; mantiene páginas de acceso del personal y cliente separadas; prepara imágenes de catálogo cuando existe conexión. No cachea llamadas a la API ni escrituras.
+- Pruebas con DOM y red simulados: guardado offline, respuesta perdida, cola por propietario, sincronización simultánea con nuevas entradas, falta de espacio local, inicio offline con sesión vencida y rechazo de precio restaurando carrito. Sintaxis de los tres JS válida.
+- Prueba de worker simulada: los 10 scripts de index se incluyen, fallback de navegación correcto y solicitudes externas/POST excluidas. Falta validar con navegador real y en la tablet, incluidos almacenamiento y descarga efectiva de imágenes.
+- Pendientes de operación: configurar usuarios y tasas reales; resolver de forma asistida pedidos antiguos sin propietario y pendientes cuyo precio haya cambiado. Estos registros se conservan, no se reasignan ni se reprician automáticamente.
+- Límites existentes: tablero 100 pedidos y vista de comisiones 200; el resumen de comisiones actual corresponde a esos 200. Revisar paginación y totales globales antes de usar volúmenes mayores.
+- Asesor de seguridad ejecutado; persisten advertencias generales documentadas en la sección Delivery. No equivale a una auditoría completa de permisos de la aplicación.
+
 ## Próximos pasos
 
-1. Revisar Preventistas, comisiones y funcionamiento sin conexión; comprobar permisos con perfiles ausentes/inactivos.
+1. Validar el uso sin conexión en navegador/tablet y completar la revisión asistida de pedidos pendientes.
 2. Completar la matriz de permisos del resto de módulos y cerrar los hallazgos comprobados.
 3. Configurar insumos y recetas con datos reales del negocio. Actualmente hay un insumo activo (Papel A4 75 g, 8 resmas) y ninguna receta; no inventar consumos.
 4. Comprobar visualmente Delivery y completar paginación del historial.
