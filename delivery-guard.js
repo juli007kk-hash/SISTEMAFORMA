@@ -16,6 +16,17 @@
       }
       return Promise.resolve();
     }
+    if (order?.delivery_type === 'delivery' && ['enviado', 'entregado'].includes(status)) {
+      const message = document.getElementById('detailMsg');
+      if (message) {
+        message.textContent = '';
+        const notice = document.createElement('div');
+        notice.className = 'err';
+        notice.textContent = 'Este pedido tiene delivery. Abrí «Entregas» para registrar la salida a reparto y confirmar quién recibió.';
+        message.appendChild(notice);
+      }
+      return Promise.resolve();
+    }
     return originalUpdate(id, status, order);
   };
 })();
