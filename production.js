@@ -66,6 +66,10 @@ function render(){
  const status=c.querySelector('[data-prod-status]').value,assigned=c.querySelector('[data-prod-assignee]').value,due=c.querySelector('[data-prod-due]').value,note=c.querySelector('[data-prod-note]').value;
  if(status==='completed'){
    const p=previews.find(x=>x.job_id===id),m=p?.materials||[];
+   if(p?.configured&&!p?.already_applied&&m.some(x=>Number(x.pending)>Number(x.stock))){
+     notify('No se puede terminar: la receta requiere más insumo del disponible. Revisá el stock o corregí la receta.',true);
+     return;
+   }
    const desc=p?.already_applied?'El consumo automático ya fue aplicado.':
     p?.configured?'Se descontarán automáticamente: '+m.filter(x=>Number(x.pending)>0).map(x=>x.pending+' '+x.unit+' de '+x.name).join('; ')+'.':
     'No hay receta configurada: NO se descontarán materiales.';
