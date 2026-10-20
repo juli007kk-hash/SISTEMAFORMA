@@ -23,7 +23,7 @@ let session=STORE.get('forma_session'), profile=null, cats=[],prods=[],vars=[],m
 
 function msg(el,t,c='notice'){el.innerHTML=t?`<div class="${c}">${t}</div>`:''}
 function authHeaders(extra={}){return {apikey:SKEY,Authorization:'Bearer '+(session?.access_token||SKEY),'Content-Type':'application/json',...extra}}
-async function req(path,opt={}){const r=await fetch(SURL+path,{...opt,headers:authHeaders(opt.headers||{})});const tx=await r.text();let d=null;try{d=tx?JSON.parse(tx):null}catch{d=tx}if(!r.ok)throw Error(typeof d==='string'?d:JSON.stringify(d));return d}
+async function req(path,opt={}){const r=await fetch(SURL+path,{...opt,headers:authHeaders(opt.headers||{})});const tx=await r.text();let d=null;try{d=tx?JSON.parse(tx):null}catch{d=tx}if(!r.ok){const e=Error(typeof d==='string'?d:JSON.stringify(d));e.status=r.status;throw e;}return d}
 async function login(email,password){const r=await fetch(SURL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SKEY,'Content-Type':'application/json'},body:JSON.stringify({email,password})});const d=await r.json();if(!r.ok)throw Error(d.msg||d.error_description||'Error de acceso');session=d;STORE.set('forma_session',d)}
 async function refreshSession(){
  if(!session?.refresh_token)return false;
@@ -91,7 +91,7 @@ function pendingError(e){
 $('createOrderBtn').onclick=async()=>{
  if(!cart.length)return msg($('checkoutMsg'),'Agregá productos.','err');
  if(!$('customerName').value.trim())return msg($('checkoutMsg'),'Ingresá el nombre del cliente.','err');
- const p=orderPayload(),actorId=session?.user?.id,requestId=crypto.randomUUID();
+ const p=orderPayload(),submittedCart=cart.slice(),actorId=session?.user?.id,requestId=crypto.randomUUID();
  if(!actorId)return msg($('checkoutMsg'),'Iniciá sesión para guardar el pedido.','err');
  if(Number(p.order.paid_amount)>Number(p.order.total)+0.001)return msg($('checkoutMsg'),'El pago ingresado no puede superar el total del pedido.','err');
  $('createOrderBtn').disabled=true;
@@ -108,7 +108,10 @@ $('createOrderBtn').onclick=async()=>{
   msg($('checkoutMsg'),'Pedido #'+ord.order_number+' creado correctamente.','okmsg');
   setTimeout(()=>{closeOv('cartOverlay');showSection('orders')},900);
  }catch(e){
-  if(queued){
+  if(queued&&e.status>=400&&e.status<500&&session?.user?.id===actorId&&!cart.length){
+   removePending(requestId);cart=submittedCart;STORE.set('forma_cart',cart);renderCart();
+   msg($('checkoutMsg'),'El servidor no aceptó el pedido. El carrito se conserva: revisá los datos y los precios antes de enviarlo nuevamente.','err');
+  }else if(queued){
    const queue=STORE.get('forma_pending_orders',[]),entry=queue.find(x=>x.id===requestId);
    if(entry){entry.last_error=isNetworkFailure(e)?null:pendingError(e);try{STORE.set('forma_pending_orders',queue)}catch{}}
    msg($('checkoutMsg'),isNetworkFailure(e)?'Pedido guardado localmente. Reintentá sincronizar; no lo cargues otra vez.':pendingError(e),'notice');
