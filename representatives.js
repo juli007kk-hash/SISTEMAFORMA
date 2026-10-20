@@ -7,11 +7,18 @@ const money=n=>'$'+Number(n||0).toLocaleString('es-AR',{maximumFractionDigits:2}
 let board=null,commissions=null,busy=false;
 async function rpc(name,data={}){if(!await ensureSession())throw Error('Iniciá sesión');return req('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(data)})}
 function notice(t,err=false){const x=el('repsNotice');if(x)x.innerHTML='<div class="'+(err?'err':'okmsg')+'">'+esc(t)+'</div>'}
+function localPending(){
+ const pending=typeof pendingForUser==='function'?pendingForUser():[];
+ return '<div class="box"><h3>Pedidos guardados en este dispositivo</h3>'+
+ (pending.length?pending.map(p=>'<div class="adminRow"><b>'+esc(p.payload?.customer?.full_name||'Cliente')+'</b><div class="muted">'+esc(new Date(p.created_at).toLocaleString('es-AR'))+' · '+money(p.payload?.order?.total)+'</div><div>'+esc(p.last_error||'Pendiente de sincronización con tu cuenta')+'</div></div>').join(''):'<div class="muted">No tenés pedidos pendientes de envío.</div>')+
+ '<p class="muted">Al volver la conexión se enviarán con la misma cuenta. Los precios se verifican nuevamente antes de aceptar el pedido.</p></div>';
+}
 function render(){
  const root=el('repsSection');if(!root)return;
  const reps=board?.representatives||[],candidates=board?.candidates||[],orders=board?.orders||[],totals=board?.totals||{},admin=board?.role==='admin';
  const terms=commissions?.terms||[],commissionOrders=commissions?.orders||[],cs=commissions?.summary||{};
  root.innerHTML='<div class="row"><h2>Preventistas</h2><button id="repsRefresh" class="btn w">Actualizar</button></div><div id="repsNotice"></div>'+
+ localPending()+
  '<div class="kpiGrid">'+[['Activos',totals.active],['Inactivos',totals.inactive],['Pedidos',totals.orders],['Ventas',money(totals.sales)]].map(([t,v])=>'<div class="kpi"><div class="muted">'+t+'</div><b>'+esc(v||0)+'</b></div>').join('')+'</div>'+
  (admin?'<div class="box"><h3>Habilitar o actualizar preventista</h3><p class="muted">Primero creá un usuario con rol Preventista desde Admin → Usuarios. Después asignale un código comercial único.</p>'+
  '<div class="two"><div class="field"><label>Usuario</label><select id="repCandidate"><option value="">Seleccionar usuario</option>'+candidates.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(p.email)+'</option>').join('')+'</select></div>'+
@@ -41,6 +48,7 @@ function render(){
    const id=el('commissionRep').value,term=terms.find(t=>t.representative_id===id && !t.effective_until);
    el('commissionRate').value=term?.rate_pct??'';
    el('commissionPause').checked=!!term&&term.rate_pct===null;
+   el('commissionRate').disabled=el('commissionPause').checked;
   };
   el('commissionPause').onchange=()=>{el('commissionRate').disabled=el('commissionPause').checked};
   el('commissionSave').onclick=async()=>{
@@ -49,7 +57,7 @@ function render(){
    const n=Number(raw);
    const box=el('commissionNotice');
    if(!rep){box.textContent='Seleccioná un preventista.';return}
-   if(!paused&&(raw===''||!Number.isFinite(n)||n<0||n>100||Math.round(n*1000)!==n*1000)){box.textContent='Ingresá un porcentaje válido (0 a 100, hasta 3 decimales), o suspendé la tasa.';return}
+   if(!paused&&(raw===''||!Number.isFinite(n)||n<0||n>100||Math.abs(n*1000-Math.round(n*1000))>0.00001)){box.textContent='Ingresá un porcentaje válido (0 a 100, hasta 3 decimales), o suspendé la tasa.';return}
    if(!confirm(paused?'¿Suspender comisiones para los pedidos futuros de este preventista?':'¿Aplicar '+n+'% a los pedidos futuros de este preventista? No modifica pedidos anteriores.'))return;
    busy=true;el('commissionSave').disabled=true;
    try{await rpc('forma_representative_set_commission',{p_representative_id:rep,p_rate_pct:paused?null:n});await refresh();notice('Condición comercial actualizada. No se generaron pagos.')}
@@ -66,6 +74,12 @@ function render(){
   };
  }
 }
-async function refresh(){const root=el('repsSection');if(!root)return;if(!board)root.innerHTML='<div class="notice">Cargando preventistas…</div>';try{[board,commissions]=await Promise.all([rpc('forma_representative_board'),rpc('forma_representative_commissions')]);render()}catch(e){root.innerHTML='<div class="err">No se pudo cargar Preventistas: '+esc(e.message)+'</div>'}}
+async function refresh(){
+ const root=el('repsSection');if(!root)return;
+ if(!navigator.onLine){root.innerHTML='<h2>Preventistas · Sin conexión</h2>'+localPending()+'<div class="notice">Podés usar el catálogo y preparar pedidos con los datos guardados. Las ventas y comisiones se consultan al recuperar conexión.</div>';return;}
+ if(!board)root.innerHTML='<div class="notice">Cargando preventistas…</div>';
+ try{[board,commissions]=await Promise.all([rpc('forma_representative_board'),rpc('forma_representative_commissions')]);render()}
+ catch(e){root.innerHTML=localPending()+'<div class="err">No se pudo cargar Preventistas: '+esc(e.message)+'</div>'}
+}
 window.loadRepresentatives=refresh;
 })();
