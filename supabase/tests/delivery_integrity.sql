@@ -21,6 +21,18 @@ BEGIN
   if (select count(*) from public.forma_delivery_jobs where forma_delivery_jobs.order_id=v_order_id)<>1 then raise exception 'FAIL: entrega duplicada'; end if;
   tests:=array_append(tests,'Pedido listo incorporado una sola vez');
   rejected:=false;
+  begin update public.orders set status='enviado' where id=v_order_id;
+  exception when check_violation then if SQLERRM like 'DELIVERY_REQUIERE_REPARTO:%' then rejected:=true; else raise; end if; end;
+  if not rejected then raise exception 'FAIL: salida directa sin reparto'; end if;
+  rejected:=false;
+  begin update public.orders set status='entregado' where id=v_order_id;
+  exception when check_violation then if SQLERRM like 'DELIVERY_REQUIERE_REPARTO:%' then rejected:=true; else raise; end if; end;
+  if not rejected then raise exception 'FAIL: entrega directa sin reparto'; end if;
+  insert into public.orders(order_number,status,delivery_type,total,paid_amount,balance_due)
+   overriding system value values(-2,'entregado','retiro',100,100,0);
+  tests:=array_append(tests,'Envío directo bloqueado; retiro pagado permitido');
+
+  rejected:=false;
   begin perform public.forma_delivery_update(job_id,'in_transit',driver_id,null,'Dirección de prueba');
   exception when others then if SQLERRM='Primero asigná la entrega' then rejected:=true; else raise; end if; end;
   if not rejected then raise exception 'FAIL: salto sin asignación'; end if;
