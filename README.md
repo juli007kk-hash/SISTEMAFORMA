@@ -87,6 +87,27 @@ Ya se comprobó visualmente y con operaciones de prueba el flujo de pedidos, pag
 - El sitio Cloudflare abre la pantalla de ingreso. Este navegador no tiene sesión iniciada: la prueba visual autenticada y en tablet sigue pendiente. No se crearon pedidos, pagos ni movimientos para esta verificación.
 - No se modificó Supabase ni producción. Las entradas antiguas sin propietario siguen conservadas y sin reasignar.
 
+## Permisos de Caja y Producción · 21/10/2026
+
+- Reproducido en staging: una sesión autenticada sin perfil podía consultar Caja, Producción y materiales. La causa era `NULL NOT IN (...)`, que no activa el rechazo dentro de un IF.
+- Aplicada `20261021035439_forma_module_access_guards.sql`: nueve RPC ahora exigen usuario y rol activo reconocido, con rechazo SQLSTATE 42501. Se conservan los roles comerciales existentes y el resto de la lógica.
+- Prueba ejecutada: `supabase/tests/module_access_guards.sql`, 135 casos (21 permitidos, 114 bloqueados), con rol Postgres authenticated/anon real y perfiles temporales. Cubre seis roles activos/inactivos, perfil ausente y sesión ausente. Las operaciones de escritura usan argumentos inválidos y verifican que solo los roles permitidos alcancen la validación de negocio; no equivale a repetir los procesos operativos completos.
+- Rollback confirmado: antes y después quedan 3 usuarios, 6 pedidos, 7 pagos y 1 movimiento de stock. Ningún dato comercial modificado.
+
+| Operación comprobada | Roles permitidos con perfil activo |
+| --- | --- |
+| Consultar, abrir, cerrar caja y registrar movimiento manual | admin, cashier |
+| Consultar/actualizar producción y previsualizar recetas | admin, seller, production |
+| Consultar materiales y registrar consumo manual | admin, production |
+
+### Alcance pendiente de la revisión
+- Esta prueba cierra los controles de entrada de las nueve RPC, no toda la auditoría.
+- Revisar acceso directo por RLS a entregas asignadas, registro del preventista y comisiones: las políticas actuales contienen condiciones de propietario sin exigir explícitamente perfil activo. Verificar con fixtures y endurecer antes de producción.
+- Revisar transiciones directas de estado de pedidos por rol, permisos de columnas, endpoints de administración/cliente y Storage.
+- La función administrativa de perfiles y la aplicación interna de recetas no son ejecutables por anon/authenticated según ACL comprobadas.
+- Asesores: 16 tablas cerradas por RLS sin políticas (uso por RPC), 25 avisos de funciones SECURITY DEFINER accesibles a authenticated y protección de contraseñas filtradas desactivada. Los avisos de RPC no se eliminan quitando los permisos que requiere la app; necesitan validar cada control interno.
+- Referencias: [funciones privilegiadas](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable), [tablas sin políticas](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy), [contraseñas filtradas](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+
 ## Próximos pasos
 
 1. Validar el uso sin conexión y la revisión de precios en navegador/tablet con sesión iniciada; definir recuperación asistida de entradas antiguas sin propietario.
