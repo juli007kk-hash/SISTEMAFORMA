@@ -126,7 +126,7 @@ async function syncPending(){
  try{
   for(const entry of queue){
    if(session?.user?.id!==actorId)break;
-   try{await submitPayload(entry.payload,entry.id,actorId);removePending(entry.id)}
+   try{await submitPendingEntry(entry);removePending(entry.id)}
    catch(e){
     const latest=STORE.get('forma_pending_orders',[]),saved=latest.find(x=>x.id===entry.id&&x.actor_id===actorId);
     if(saved){saved.last_error=isNetworkFailure(e)?null:pendingError(e);STORE.set('forma_pending_orders',latest);}
@@ -142,6 +142,95 @@ $('syncBtn').onclick=async()=>{
  alert(pending.length?pending.length+' pedido(s) siguen guardados. '+(pending.find(x=>x.last_error)?.last_error||'Se enviarán al recuperar conexión.'):'No tenés pedidos pendientes de envío.');
  if(unowned.length)alert('Hay '+unowned.length+' pedido(s) de una versión anterior sin cuenta identificada. Se conservan sin enviar para evitar atribuirlos a otro usuario.');
 };
+
+
+function pendingRequestConflict(e){return /REQUEST_ID_REUSED/.test(String(e?.message||e))}
+async function submitPendingEntry(entry){
+ try{return await submitPayload(entry.payload,entry.id,entry.actor_id)}
+ catch(e){
+  if(!pendingRequestConflict(e))throw e;
+  // A different tab may already have accepted a previously confirmed version.
+  for(const previous of entry.payload_history||[]){
+   try{return await submitPayload(previous,entry.id,entry.actor_id)}
+   catch(prior){if(!pendingRequestConflict(prior))throw prior}
+  }
+  throw e;
+ }
+}
+function repricePendingPayload(original,products,variants,deliveryFee){
+ const p=JSON.parse(JSON.stringify(original)),round=n=>Math.round((n+Number.EPSILON)*100)/100;
+ let subtotal=0,quoted=false;
+ p.items=p.items.map(item=>{
+  const product=products.find(x=>x.id===item.product_id&&x.active!==false);
+  if(!product)throw Error('Un producto ya no está disponible. Conservamos el pedido para revisión administrativa.');
+  const variant=item.variant_id?variants.find(x=>x.id===item.variant_id&&x.product_id===product.id&&x.active!==false):null;
+  if(item.variant_id&&!variant)throw Error('Una variante ya no está disponible. Conservamos el pedido para revisión administrativa.');
+  const quantity=Number(item.quantity);
+  if(!Number.isFinite(quantity)||quantity<=0)throw Error('Revisá la cantidad del producto.');
+  let price=variant?variant.price:product.base_price;
+  if(price!==null&&price!==undefined){
+   price=Number(price);
+   if(product.slug==='stickers-etiquetas'&&variant?.attributes?.tipo==='adicional agua'){
+    const base=variants.find(v=>v.product_id===product.id&&v.active!==false&&v.attributes?.tipo==='base'&&v.attributes?.tamano===variant.attributes.tamano);
+    if(base?.price==null)throw Error('No está disponible el precio base de stickers.');
+    price+=Number(base.price);
+   }
+   if(!Number.isFinite(price)||price<0)throw Error('Hay un precio inválido en el catálogo.');
+  }else{price=null;quoted=true;}
+  const a=variant?.attributes||{};
+  const multiplier=variant&&(['encuadernado-espiral','wire-o'].includes(product.slug)||Object.prototype.hasOwnProperty.call(a,'cantidad')||Object.prototype.hasOwnProperty.call(a,'hojas'))?1:quantity;
+  const total=price===null?null:round(price*multiplier);
+  subtotal+=total||0;
+  return {...item,product_name:product.name,product_code:variant?.code||product.master_code,unit_price:price,line_total:total,is_quote:price===null};
+ });
+ subtotal=round(subtotal);
+ const fee=Number(deliveryFee);
+ if(!Number.isFinite(fee)||fee<0||fee!==round(fee))throw Error('Seleccioná una tarifa de entrega válida.');
+ if(p.order.delivery_type==='retiro'&&fee!==0)throw Error('El retiro no lleva tarifa de entrega.');
+ const surcharge=Number(original.order.surcharge_amount)>0?round((subtotal+fee)*.12):0;
+ const total=round(subtotal+fee+surcharge),paid=Number(original.order.paid_amount||0),deposit=round(productionRequired(total));
+ if(paid>total)throw Error('El nuevo total es menor al pago registrado. Se necesita revisión administrativa; el pago se conserva.');
+ if(quoted&&paid>0)throw Error('Un producto requiere cotización y tiene un pago registrado. Se necesita revisión administrativa.');
+ const status=quoted?'presupuesto':p.order.status==='confirmado'&&paid<deposit?'esperando_confirmacion':p.order.status;
+ p.order={...p.order,status,subtotal,delivery_amount:fee,surcharge_amount:surcharge,total,deposit_required:deposit,paid_amount:paid,balance_due:round(total-paid)};
+ return p;
+}
+async function preparePendingReview(id){
+ if(!navigator.onLine)throw Error('Conectate a internet para consultar los precios actuales.');
+ if(syncingPending)throw Error('Esperá a que termine la sincronización y volvé a intentar.');
+ const entry=pendingForUser().find(x=>x.id===id);
+ if(!entry)throw Error('El pedido ya no está pendiente para esta cuenta.');
+ syncingPending=true;
+ try{
+  try{
+   const result=await submitPendingEntry(entry);removePending(id);
+   return {sent:true,order_number:result.order_number};
+  }catch(e){if(!/\b(?:PRICE_CHANGED|DELIVERY_PRICE_CHANGED)\b/.test(String(e?.message||e)))throw e;}
+  const [products,variants]=await Promise.all([
+   req('/rest/v1/products?select=*&active=eq.true'),
+   req('/rest/v1/product_variants?select=*&active=eq.true')
+  ]);
+  if(session?.user?.id!==entry.actor_id)throw Error('Volvé a la cuenta que creó el pedido.');
+  const deliveryProducts=new Set(products.filter(p=>p.slug==='envios').map(p=>p.id));
+  const fees=variants.filter(v=>deliveryProducts.has(v.product_id)&&v.price!=null);
+  return {entry,products,variants,fees};
+ }finally{syncingPending=false;network()}
+}
+async function confirmPendingReview(review,payload){
+ if(!navigator.onLine||syncingPending)throw Error('Esperá a tener conexión y a que termine la sincronización.');
+ const queue=STORE.get('forma_pending_orders',[]),entry=queue.find(x=>x.id===review.entry.id&&x.actor_id===session?.user?.id);
+ if(!entry||entry.actor_id!==review.entry.actor_id||JSON.stringify(entry.payload)!==JSON.stringify(review.entry.payload))throw Error('El pedido cambió en otra pantalla. Actualizá y volvé a revisarlo.');
+ const changed={...entry,payload,payload_history:[entry.payload,...(entry.payload_history||[])],last_error:null};
+ // Persist the confirmed version before sending. Keep the same server idempotency key.
+ queue[queue.indexOf(entry)]=changed;STORE.set('forma_pending_orders',queue);
+ syncingPending=true;
+ try{const result=await submitPendingEntry(changed);removePending(entry.id);return result}
+ catch(e){
+  const latest=STORE.get('forma_pending_orders',[]),saved=latest.find(x=>x.id===entry.id&&x.actor_id===entry.actor_id);
+  if(saved){saved.last_error=isNetworkFailure(e)?null:pendingError(e);STORE.set('forma_pending_orders',latest);}
+  throw e;
+ }finally{syncingPending=false;network()}
+}
 
 const statuses=['todos','presupuesto','esperando_confirmacion','confirmado','en_produccion','listo','enviado','entregado','cancelado'];
 function renderOrderFilters(){const labels={todos:'Todos',presupuesto:'Presupuesto',esperando_confirmacion:'Esperando',confirmado:'Confirmado',en_produccion:'Producción',listo:'Listos',enviado:'Enviados',entregado:'Entregados',cancelado:'Cancelados'};$('orderFilters').innerHTML=statuses.map(s=>`<button class="tab ${orderFilter===s?'on':''}" data-of="${s}">${labels[s]}</button>`).join('');$('orderFilters').querySelectorAll('[data-of]').forEach(b=>b.onclick=()=>{orderFilter=b.dataset.of;renderOrderFilters();loadOrders()})}
