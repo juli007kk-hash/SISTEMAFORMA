@@ -10,9 +10,55 @@ function notice(t,err=false){const x=el('repsNotice');if(x)x.innerHTML='<div cla
 function localPending(){
  const pending=typeof pendingForUser==='function'?pendingForUser():[];
  return '<div class="box"><h3>Pedidos guardados en este dispositivo</h3>'+
- (pending.length?pending.map(p=>'<div class="adminRow"><b>'+esc(p.payload?.customer?.full_name||'Cliente')+'</b><div class="muted">'+esc(new Date(p.created_at).toLocaleString('es-AR'))+' · '+money(p.payload?.order?.total)+'</div><div>'+esc(p.last_error||'Pendiente de sincronización con tu cuenta')+'</div></div>').join(''):'<div class="muted">No tenés pedidos pendientes de envío.</div>')+
+ (pending.length?pending.map(p=>'<div class="adminRow" data-pending-entry><b>'+esc(p.payload?.customer?.full_name||'Cliente')+'</b><div class="muted">'+esc(new Date(p.created_at).toLocaleString('es-AR'))+' · '+money(p.payload?.order?.total)+'</div><div>'+esc(p.last_error||'Pendiente de sincronización con tu cuenta')+'</div><button class="btn w" data-pending-review="'+esc(p.id)+'">Reintentar / revisar precio</button><div data-review-slot role="status" aria-live="polite"></div></div>').join(''):'<div class="muted">No tenés pedidos pendientes de envío.</div>')+
  '<p class="muted">Al volver la conexión se enviarán con la misma cuenta. Los precios se verifican nuevamente antes de aceptar el pedido.</p></div>';
 }
+
+function bindPendingActions(){
+ const root=el('repsSection');
+ root.querySelectorAll('[data-pending-review]').forEach(button=>button.onclick=async()=>{
+  const slot=button.closest('[data-pending-entry]').querySelector('[data-review-slot]');
+  button.disabled=true;slot.textContent='Comprobando el pedido y los precios actuales…';
+  try{
+   const review=await preparePendingReview(button.dataset.pendingReview);
+   if(review.sent){await refresh();notice('Pedido #'+review.order_number+' sincronizado.');return;}
+   const original=review.entry.payload,delivery=original.order.delivery_type!=='retiro';
+   const feeOptions=[{name:'Sin cargo de envío',price:0},...review.fees];
+   const previousFee=Number(original.order.delivery_amount||0);
+   slot.innerHTML='<div class="box"><h3>Revisar importes antes de enviar</h3>'+
+    (delivery?'<label>Tarifa de entrega</label><select data-review-fee><option value="">Seleccionar tarifa actual</option>'+feeOptions.map(f=>'<option value="'+esc(f.price)+'" '+(Number(f.price)===previousFee?'selected':'')+'>'+esc(f.name)+' · '+money(f.price)+'</option>').join('')+'</select>':'')+
+    '<div data-review-summary></div><button class="btn y" data-review-confirm>Confirmar importes y enviar</button> <button class="btn w" data-review-cancel>Volver</button></div>';
+   const summary=slot.querySelector('[data-review-summary]'),save=slot.querySelector('[data-review-confirm]');
+   let proposed=null;
+   const recalculate=()=>{
+    proposed=null;save.disabled=true;
+    try{
+     const raw=delivery?slot.querySelector('[data-review-fee]').value:'0';
+     if(raw==='')throw Error('Seleccioná la tarifa actual de entrega.');
+     proposed=repricePendingPayload(original,review.products,review.variants,Number(raw));
+     summary.innerHTML=proposed.items.map((item,i)=>'<div class="adminRow">'+esc(item.product_name)+' · '+(item.is_quote?'A cotizar':money(original.items[i].line_total)+' → '+money(item.line_total))+'</div>').join('')+
+      '<p>Total anterior: '+money(original.order.total)+' · <b>Nuevo total: '+money(proposed.order.total)+'</b></p>'+
+      '<p>Pago registrado: '+money(proposed.order.paid_amount)+' · Saldo: '+money(proposed.order.balance_due)+'</p>'+
+      '<p>Estado al enviar: <b>'+esc(proposed.order.status.replaceAll('_',' '))+'</b></p>'+
+      '<p class="muted">El pago registrado se conserva. Si falta el anticipo requerido, el pedido queda esperando confirmación.</p>';
+     save.disabled=false;
+    }catch(e){summary.textContent=e.message;}
+   };
+   if(delivery)slot.querySelector('[data-review-fee]').onchange=recalculate;
+   slot.querySelector('[data-review-cancel]').onclick=()=>{slot.textContent='El pedido sigue guardado sin cambios.';};
+   recalculate();
+   save.onclick=async()=>{
+    if(!proposed||save.disabled)return;
+    if(!confirm('¿Confirmar el total de '+money(proposed.order.total)+' y enviar este pedido? El pago registrado se mantiene en '+money(proposed.order.paid_amount)+'.'))return;
+    save.disabled=true;
+    try{const result=await confirmPendingReview(review,proposed);await refresh();notice('Pedido #'+result.order_number+' sincronizado.');}
+    catch(e){summary.textContent=e.message+' El pedido permanece guardado. Usá Reintentar / revisar precio para comprobar su estado.';}
+   };
+  }catch(e){slot.textContent=e.message;}
+  finally{button.disabled=false;}
+ });
+}
+
 function render(){
  const root=el('repsSection');if(!root)return;
  const reps=board?.representatives||[],candidates=board?.candidates||[],orders=board?.orders||[],totals=board?.totals||{},admin=board?.role==='admin';
@@ -40,6 +86,7 @@ function render(){
  (terms.length?'<div class="box"><b>Historial de tasas</b>'+terms.map(t=>'<div class="row" style="flex-wrap:wrap;margin-top:8px"><span>'+esc(t.representative_name)+' · '+esc(t.rate_pct===null?'Suspendida':t.rate_pct+'%')+'</span><span class="muted">Desde '+new Date(t.effective_from).toLocaleString('es-AR')+(t.effective_until?' hasta '+new Date(t.effective_until).toLocaleString('es-AR'):' · vigente')+'</span></div>').join('')+'</div>':'<div class="box">No hay porcentajes de comisión configurados.</div>')+
  '<h3>Liquidación informativa por pedido</h3>'+
  (commissionOrders.length?commissionOrders.map(o=>'<div class="box"><div class="row" style="flex-wrap:wrap"><div><b>Pedido #'+esc(o.order_number)+'</b> · '+esc(o.representative_name)+'<div class="muted">'+esc(o.status)+' · '+esc(o.commission_status.replaceAll('_',' '))+' · '+(o.rate_pct===null?'Sin tasa':o.rate_pct+'%')+'</div></div><div style="text-align:right"><b>'+money(o.commission_estimate)+'</b><div class="muted">Subtotal '+money(o.subtotal)+'</div></div></div></div>').join(''):'<div class="box">Sin pedidos para calcular comisiones.</div>');
+ bindPendingActions();
  el('repsRefresh').onclick=refresh;
  if(admin){
   el('repCandidate').onchange=()=>{const p=reps.find(x=>x.user_id===el('repCandidate').value);el('repCode').value=p?.referral_code||'';el('repActive').checked=p?.active??true};
@@ -76,10 +123,10 @@ function render(){
 }
 async function refresh(){
  const root=el('repsSection');if(!root)return;
- if(!navigator.onLine){root.innerHTML='<h2>Preventistas · Sin conexión</h2>'+localPending()+'<div class="notice">Podés usar el catálogo y preparar pedidos con los datos guardados. Las ventas y comisiones se consultan al recuperar conexión.</div>';return;}
+ if(!navigator.onLine){root.innerHTML='<h2>Preventistas · Sin conexión</h2>'+localPending()+'<div class="notice">Podés usar el catálogo y preparar pedidos con los datos guardados. Las ventas y comisiones se consultan al recuperar conexión.</div>';bindPendingActions();return;}
  if(!board)root.innerHTML='<div class="notice">Cargando preventistas…</div>';
  try{[board,commissions]=await Promise.all([rpc('forma_representative_board'),rpc('forma_representative_commissions')]);render()}
- catch(e){root.innerHTML=localPending()+'<div class="err">No se pudo cargar Preventistas: '+esc(e.message)+'</div>'}
+ catch(e){root.innerHTML=localPending()+'<div class="err">No se pudo cargar Preventistas: '+esc(e.message)+'</div>';bindPendingActions();}
 }
 window.loadRepresentatives=refresh;
 })();
