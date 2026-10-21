@@ -77,9 +77,19 @@ Ya se comprobó visualmente y con operaciones de prueba el flujo de pedidos, pag
 - Límites existentes: tablero 100 pedidos y vista de comisiones 200; el resumen de comisiones actual corresponde a esos 200. Revisar paginación y totales globales antes de usar volúmenes mayores.
 - Asesor de seguridad ejecutado; persisten advertencias generales documentadas en la sección Delivery. No equivale a una auditoría completa de permisos de la aplicación.
 
+## Revisión de pendientes con precios actualizados · 21/10/2026
+
+- Preventistas incorpora «Reintentar / revisar precio» para pendientes de la cuenta actual. Primero reintenta la versión guardada para recuperar un pedido que ya hubiera sido aceptado.
+- Ante PRICE_CHANGED o DELIVERY_PRICE_CHANGED consulta el catálogo online y muestra importes anteriores/nuevos, pago conservado, saldo y estado. El usuario confirma antes de enviar la propuesta; puede volver sin cambiarla.
+- Conserva el mismo identificador de idempotencia y guarda las versiones previas. Si otra pestaña aceptó una versión anterior, recupera ese resultado sin generar otro pedido.
+- Si el anticipo resulta insuficiente, un pedido confirmado pasa a esperando_confirmacion. Un total menor al pago, productos no disponibles o una cotización con pago requieren revisión administrativa.
+- Pruebas simuladas: ocho casos de lógica (recálculo, pago superior, paquetes, respuesta perdida, recuperación de versión aceptada, revisión obsoleta, propietario y recuperación previa); botones de vista previa, volver y confirmación con DOM simulado. Sintaxis JS verificada.
+- El sitio Cloudflare abre la pantalla de ingreso. Este navegador no tiene sesión iniciada: la prueba visual autenticada y en tablet sigue pendiente. No se crearon pedidos, pagos ni movimientos para esta verificación.
+- No se modificó Supabase ni producción. Las entradas antiguas sin propietario siguen conservadas y sin reasignar.
+
 ## Próximos pasos
 
-1. Validar el uso sin conexión en navegador/tablet y completar la revisión asistida de pedidos pendientes.
+1. Validar el uso sin conexión y la revisión de precios en navegador/tablet con sesión iniciada; definir recuperación asistida de entradas antiguas sin propietario.
 2. Completar la matriz de permisos del resto de módulos y cerrar los hallazgos comprobados.
 3. Configurar insumos y recetas con datos reales del negocio. Actualmente hay un insumo activo (Papel A4 75 g, 8 resmas) y ninguna receta; no inventar consumos.
 4. Comprobar visualmente Delivery y completar paginación del historial.
