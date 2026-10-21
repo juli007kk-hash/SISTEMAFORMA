@@ -102,11 +102,21 @@ Ya se comprobó visualmente y con operaciones de prueba el flujo de pedidos, pag
 
 ### Alcance pendiente de la revisión
 - Esta prueba cierra los controles de entrada de las nueve RPC, no toda la auditoría.
-- Revisar acceso directo por RLS a entregas asignadas, registro del preventista y comisiones: las políticas actuales contienen condiciones de propietario sin exigir explícitamente perfil activo. Verificar con fixtures y endurecer antes de producción.
+- Acceso directo por RLS a entregas asignadas, registro del preventista y comisiones: cerrado y probado en la sección siguiente.
 - Revisar transiciones directas de estado de pedidos por rol, permisos de columnas, endpoints de administración/cliente y Storage.
 - La función administrativa de perfiles y la aplicación interna de recetas no son ejecutables por anon/authenticated según ACL comprobadas.
 - Asesores: 16 tablas cerradas por RLS sin políticas (uso por RPC), 25 avisos de funciones SECURITY DEFINER accesibles a authenticated y protección de contraseñas filtradas desactivada. Los avisos de RPC no se eliminan quitando los permisos que requiere la app; necesitan validar cada control interno.
 - Referencias: [funciones privilegiadas](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable), [tablas sin políticas](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy), [contraseñas filtradas](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+
+## Acceso directo a entregas y comisiones · 21/10/2026
+
+- Reproducida lectura de tres registros propios por un perfil inactivo antes del cambio, en una transacción revertida.
+- Aplicada en staging la migración `20261021041153_forma_owned_data_access_guards.sql`. Tres políticas SELECT ahora exigen rol activo además de propiedad. Delivery: admin o delivery asignado. Preventistas/comisiones: admin o representative propietario. No se amplían grants ni permisos de escritura.
+- `supabase/tests/owned_data_access_guards.sql`: 49 comprobaciones aprobadas con rol Postgres authenticated/anon, seis roles comerciales activos e inactivos, sin perfil, sin sesión, aislamiento de registros ajenos y acceso administrativo.
+- Suspender habilitación comercial (`forma_representatives.active=false`) conserva lectura de comisiones históricas si el perfil sigue activo; desactivar el perfil bloquea acceso.
+- Fixtures revertidos. Estado final: 3 usuarios, 6 pedidos, 7 pagos, 1 movimiento de stock, 0 entregas, 0 preventistas y 0 comisiones. No se cambiaron registros reales ni producción.
+- Asesor de seguridad ejecutado: permanecen las mismas categorías documentadas (RLS sin políticas para tablas cerradas, RPC SECURITY DEFINER y protección de contraseñas filtradas). Esta corrección no completa la revisión de estados directos de pedidos, endpoints ni Storage.
+- Siguiente bloque: revisar restricciones de columnas y transiciones de pedidos por rol; luego continuar exportación de informes y validaciones visuales pendientes.
 
 ## Próximos pasos
 
