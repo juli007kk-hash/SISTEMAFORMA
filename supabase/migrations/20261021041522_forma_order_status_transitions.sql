@@ -27,7 +27,7 @@ begin
   if exists(select 1 from public.order_items i where i.order_id=old.id and i.is_quote) then
    raise exception 'COTIZACION_PENDIENTE: hay productos sin precio definitivo' using errcode='23514';
   end if;
-  if coalesce(new.paid_amount,0)<case when coalesce(new.total,0)>50000 then new.total*0.5 else coalesce(new.total,0) end then
+  if coalesce(new.paid_amount,0)<(case when coalesce(new.total,0)>50000 then new.total*0.5 else coalesce(new.total,0) end) then
    raise exception 'PAGO_MINIMO_INSUFICIENTE: completá el anticipo antes de confirmar' using errcode='23514';
   end if;
  end if;
