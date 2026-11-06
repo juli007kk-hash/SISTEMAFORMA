@@ -8,9 +8,10 @@ Los scripts están en `C:\FORMA\operacion\` (fuera del repositorio).
 
 | Elemento | Estado |
 |---|---|
-| Último respaldo de FORMA PRUEBAS | 04/11/2026, `C:\Respaldos\FORMA\2026-11-04\`, con SHA256; restauración local verificada |
-| Respaldo actualizado | **Preparado:** `1_respaldo_forma_pruebas.ps1`. Lo ejecuta el responsable: pide el host del pooler y la contraseña de la base, que no se guarda. No sobrescribe y genera la huella |
-| Restauración aislada | **Preparado:** `2_restauracion_prueba.ps1`. Verifica la huella, crea una base local nueva `forma_restore_<fecha>` (nunca sobrescribe otra), solo localhost, y verifica mostrando solo cantidades |
+| Respaldo anterior | 04/11/2026, `C:\Respaldos\FORMA\2026-11-04\` (sin cambios) |
+| **Respaldo actualizado** | **Hecho 06/11/2026 01:51:** `C:\Respaldos\FORMA\2026-11-06\forma_pruebas_20261106.dump` (348.086 bytes, SHA256 en `.sha256.txt`). Solo lectura, pooler `aws-0-us-east-2.pooler.supabase.com`; la contraseña no se guardó. Estructura válida: 659 entradas; 59 tablas con datos, 38 funciones, 21 políticas, 7 disparadores; misma composición que el 04/11 |
+| **Restauración aislada** | **Hecha** en la base local nueva `forma_restore_20261106` (solo localhost), sin errores. Se recuperaron 32 tablas de `public` y 27 de `auth`, 34 funciones, 21 políticas RLS y 7 disparadores. Registros: 6 pedidos, 7 pagos, 6 clientes, 3 usuarios (admin 1, ventas 2), 49 productos, 122 variantes. Consistencia: 0 inconsistencias en pagos, saldos y referencias |
+| **Qué NO incluye** | Archivos de Storage, funciones Edge (`forma-admin-users`), configuración de Auth y del proyecto, secretos, y dueños y permisos de los roles internos de Supabase (se restauró con `--no-owner --no-acl`). **No es una recuperación completa del proyecto Supabase:** recupera la base de datos (`public` y `auth`) |
 | Copia del código local | `C:\Respaldos\FORMA\copia_local_20261106\`, con huellas SHA256 |
 
 ## 2. Estado del repositorio Git
@@ -23,7 +24,8 @@ Los scripts están en `C:\FORMA\operacion\` (fuera del repositorio).
 
 ## 3. Estado de la rama del piloto
 
-- `piloto-20261106` creada **localmente** en el clon. Contiene los cambios del piloto (código, 3 migraciones nuevas, 3 renombres con historial, íconos, documentación y pruebas), **sin commit y sin push**.
+- `piloto-20261106` creada **localmente** en el clon, con el **commit local `05caf5a`** sobre `d66b63d` (24 archivos, verificados idénticos a la copia de trabajo). **Sin push.**
+- La documentación actualizada después del commit (resultado del respaldo y la restauración) queda en la copia de trabajo y entra en un segundo commit local antes del push.
 - Excluido a propósito: el módulo de rendiciones y liquidaciones (V1.1), que queda para después del piloto.
 - Controles hechos sobre la rama:
   - sin `.env`, claves ni respaldos;
@@ -85,8 +87,8 @@ Pendientes en la vista previa contra FORMA PRUEBAS:
 
 | # | Acción | Sistema | Quién | Riesgo | Respaldo / reversión |
 |---|---|---|---|---|---|
-| 1 | Respaldo actualizado (`1_respaldo_forma_pruebas.ps1`) | FORMA PRUEBAS, lectura | Responsable | Nulo | — |
-| 2 | Restauración aislada (`2_restauracion_prueba.ps1`) | PostgreSQL local | Claude + contraseña local | Nulo | Base nueva; nada se sobrescribe |
+| 1 | ~~Respaldo actualizado~~ **Hecho 06/11** | FORMA PRUEBAS, lectura | Responsable | Nulo | — |
+| 2 | ~~Restauración aislada~~ **Hecha 06/11** | PostgreSQL local | Claude + contraseña local | Nulo | Base nueva `forma_restore_20261106` |
 | 3 | Aplicar `20261104140000` por SQL Editor | FORMA PRUEBAS | Responsable | Bajo | Respaldo 1 / `revoke` |
 | 4 | Crear las cuentas de empleados y de prueba; habilitar a la preventista con su código y la tasa provisional del 10 % | Auth de FORMA PRUEBAS | Responsable | Bajo | Desactivar usuario / suspender tasa |
 | 5 | Commit local y push de `piloto-20261106` | GitHub (rama nueva) | Claude; inicio de sesión del responsable | Medio | Borrar la rama |

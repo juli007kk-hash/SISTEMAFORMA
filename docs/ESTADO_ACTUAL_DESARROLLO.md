@@ -8,7 +8,10 @@ No contiene contraseñas ni credenciales.
 - **Esta carpeta NO es un repositorio Git:** es la copia de trabajo descargada. No se usa para Git.
 - Git 2.56.0.4 portátil oficial en `C:\FORMA\herramientas\`. Clon de `juli007kk-hash/SISTEMAFORMA` en `C:\FORMA\repo`.
 - Rama remota `desarrollo/sprint-02-consolidacion` en `d66b63d`: verificada como base exacta de esta copia.
-- Rama local `piloto-20261106` preparada con los cambios del piloto, **sin commit ni push**. El módulo de rendiciones queda fuera.
+- Rama local `piloto-20261106` con el **commit local `05caf5a`** (24 archivos verificados), **sin push**. El módulo de rendiciones queda fuera.
+- Respaldo actualizado 06/11: `C:\Respaldos\FORMA\2026-11-06\forma_pruebas_20261106.dump`, verificado y restaurado sin errores en la base local
+  `forma_restore_20261106` (6 pedidos, 7 pagos, 3 usuarios, 49 productos, 122 variantes; 0 inconsistencias). Solo base de datos
+  (`public` y `auth`): no incluye Storage, funciones Edge ni configuración del proyecto.
 - Propuesta ejecutiva única: [PUESTA_EN_MARCHA_SISTEMA_FORMA_INTERNO.md](PUESTA_EN_MARCHA_SISTEMA_FORMA_INTERNO.md). Scripts en `C:\FORMA\operacion\`.
 
 ## Funcionalidades terminadas (localmente)
