@@ -8,7 +8,10 @@ No contiene contraseñas ni credenciales.
 - **Esta carpeta NO es un repositorio Git:** es la copia de trabajo descargada. No se usa para Git.
 - Git 2.56.0.4 portátil oficial en `C:\FORMA\herramientas\`. Clon de `juli007kk-hash/SISTEMAFORMA` en `C:\FORMA\repo`.
 - Rama remota `desarrollo/sprint-02-consolidacion` en `d66b63d`: verificada como base exacta de esta copia.
-- Rama local `piloto-20261106` con el **commit local `05caf5a`** (24 archivos verificados), **sin push**. El módulo de rendiciones queda fuera.
+- Rama `piloto-20261106` **publicada en GitHub el 06/11** (commits `05caf5a` y `c20943c`). Producción sigue en `d66b63d`. El módulo de rendiciones queda fuera.
+- **Vista previa:** https://piloto-20261106.sistemaforma.pages.dev. Sus 17 archivos públicos son idénticos al commit; caché
+  `forma-staging-v5-20261104-piloto`; service worker registrado; sin errores de consola; apunta a FORMA PRUEBAS. El sitio principal
+  `sistemaforma.pages.dev` no cambió (sigue en caché v4, con el `app.js` anterior).
 - Respaldo actualizado 06/11: `C:\Respaldos\FORMA\2026-11-06\forma_pruebas_20261106.dump`, verificado y restaurado sin errores en la base local
   `forma_restore_20261106` (6 pedidos, 7 pagos, 3 usuarios, 49 productos, 122 variantes; 0 inconsistencias). Solo base de datos
   (`public` y `auth`): no incluye Storage, funciones Edge ni configuración del proyecto.
@@ -35,6 +38,10 @@ No contiene contraseñas ni credenciales.
 - Permisos de inventario: 14/14.
 - Existentes en `supabase/tests/`: entregas, permisos por módulo (135), preventistas, datos propios (49).
 - Circuito de preventista (`supabase/tests/representative_commission_circuit.sql`, 06/11/2026): **26/26** (ver la sección final).
+- Producción sin importes (`supabase/tests/production_financial_privacy.sql`, migración `20261106130000`, 06/11/2026): **20/20**.
+  Con la corrección aplicada siguen aprobadas: permisos por módulo (135), datos propios (49), entregas, integridad de preventistas
+  y circuito de preventista (26). **Pendiente de autorización:** aplicarla en FORMA PRUEBAS y publicar `app.js` y `production.js`.
+  Ver [SOLICITUD_AUTORIZACION_INTEGRACION.md](SOLICITUD_AUTORIZACION_INTEGRACION.md).
 - Rendiciones y liquidaciones (`supabase/tests/representative_remittances_settlements.sql`, 06/11/2026): **36/36**, con la migración
   `20261106120000` aplicada dos veces (idempotente) dentro de la transacción revertida. Módulo V1.1, fuera del piloto:
   [MODULO_RENDICIONES_LIQUIDACIONES.md](MODULO_RENDICIONES_LIQUIDACIONES.md).
@@ -68,7 +75,7 @@ No contiene contraseñas ni credenciales.
 1. Prueba integral con Supabase real.
 2. Aplicar `20261104140000` en FORMA PRUEBAS.
 3. Alinear el historial de migraciones remoto antes de cualquier `db push`.
-4. La lista de Pedidos muestra importes a producción y a reparto (el V4 pide que producción no vea importes).
+4. ~~Producción ve importes~~: corregido en local (`20261106130000`), pendiente de aplicar. Reparto sigue viendo el importe de sus entregas asignadas (lo necesita para cobrar el saldo).
 5. No se pueden buscar ni reutilizar clientes existentes.
 6. No hay CSP; `cliente.js` sin escapar (portal V2).
 7. Paginación de tableros (100, 150, 200 registros).
