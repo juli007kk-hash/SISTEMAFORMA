@@ -2,6 +2,12 @@
 
 Sistema comercial y operativo de **SOMOS FORMA** (La Rioja, Argentina).
 
+## Versión candidata del piloto · 04/11/2026
+
+- Correcciones locales sin publicar: XSS en `app.js`, acceso a Caja para el rol cajero, cierre de sesión, permisos de inventario (`20261104140000`), `forma_create_order` con `extensions.digest` (`20261104130000`), consolidación de pagos (`20261104120000`), migraciones duplicadas renombradas, íconos PWA y versiones de caché.
+- Pruebas locales en PostgreSQL 17: reconstrucción desde cero, 59/59 pruebas funcionales, permisos de inventario 14/14. La prueba integral con Supabase real sigue pendiente.
+- Documentos: [Roadmap](docs/ROADMAP_SISTEMA_FORMA.md) · [Puesta en marcha](docs/PROCEDIMIENTO_PUESTA_EN_MARCHA.md) · [Guía para el equipo](docs/GUIA_OPERACION_PILOTO.md).
+
 ## Estado verificado · 20/10/2026
 
 - Repositorio privado: `juli007kk-hash/SISTEMAFORMA`.

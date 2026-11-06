@@ -175,7 +175,7 @@
         active:document.getElementById('invEditActive').checked};
       if(data.name.length<2||!data.unit)throw Error('Nombre o unidad inválidos');
       await ensureSession();
-      const result=await req('/rest/v1/forma_inventory_items?id=eq.'+encodeURIComponent(currentId),{
+      const result=await req('/rest/v1/forma_inventory_items?id=eq.'+encodeURIComponent(currentId)+'&select=id',{
         method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(data)});
       if(!Array.isArray(result)||result.length!==1)throw Error('La base no confirmó el cambio');
       busy=false;await refresh();notice('Datos del insumo actualizados.',true);

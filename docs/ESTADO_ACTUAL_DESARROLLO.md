@@ -1,0 +1,157 @@
+# SISTEMA FORMA — Estado actual del desarrollo (punto de reanudación)
+
+**Último avance:** 04/11/2026. **Rama de referencia:** `desarrollo/sprint-02-consolidacion`.
+No contiene contraseñas ni credenciales.
+
+## Git (06/11/2026)
+
+- **Esta carpeta NO es un repositorio Git:** es la copia de trabajo descargada. No se usa para Git.
+- Git 2.56.0.4 portátil oficial en `C:\FORMA\herramientas\`. Clon de `juli007kk-hash/SISTEMAFORMA` en `C:\FORMA\repo`.
+- Rama remota `desarrollo/sprint-02-consolidacion` en `d66b63d`: verificada como base exacta de esta copia.
+- Rama local `piloto-20261106` preparada con los cambios del piloto, **sin commit ni push**. El módulo de rendiciones queda fuera.
+- Propuesta ejecutiva única: [PUESTA_EN_MARCHA_SISTEMA_FORMA_INTERNO.md](PUESTA_EN_MARCHA_SISTEMA_FORMA_INTERNO.md). Scripts en `C:\FORMA\operacion\`.
+
+## Funcionalidades terminadas (localmente)
+
+| Área | Qué quedó |
+|---|---|
+| Migraciones | 29 en orden, versiones únicas (renombradas `202610180003`, `202610180004`, `202610180006`). Nuevas: `20261104120000` (pagos), `20261104130000` (`extensions.digest`), `20261104140000` (permisos de inventario) |
+| Seguridad de la interfaz | XSS corregido en `app.js`; `msg()` muestra texto |
+| Roles en la interfaz | El cajero ve Caja. El detalle del pedido oculta cobro y cambio de estado a los roles que el servidor rechaza (preventista, caja, producción, reparto) |
+| Sesión | Cerrar sesión borra la sesión y los perfiles guardados; conserva los pedidos pendientes |
+| Inventario | `inventory.js` edita pidiendo solo `id`; migración de permisos mínimos |
+| PWA | Íconos de 192 y 512, `manifest` completo, versiones `?v=20261104-piloto-1`, caché `forma-staging-v5-20261104-piloto` |
+| Respaldo | Restauración ensayada en la base local `forma_restore_20261104`: 0 errores, datos consistentes |
+| Documentación | Roadmap, conciliación V4, puesta en marcha, prueba integral, guía para empleados, este archivo |
+
+## Pruebas ejecutadas
+
+**A. Locales en PostgreSQL 17 (aprobadas)**
+- Reconstrucción desde cero: 29/29 migraciones; las 3 nuevas, idempotentes. Codificación UTF-8 sin texto dañado.
+- Pruebas funcionales: 59/59 (pedidos, reintentos, pagos, sobrepago, cancelados, caja, estados, roles, acceso directo).
+- Permisos de inventario: 14/14.
+- Existentes en `supabase/tests/`: entregas, permisos por módulo (135), preventistas, datos propios (49).
+- Circuito de preventista (`supabase/tests/representative_commission_circuit.sql`, 06/11/2026): **26/26** (ver la sección final).
+- Rendiciones y liquidaciones (`supabase/tests/representative_remittances_settlements.sql`, 06/11/2026): **36/36**, con la migración
+  `20261106120000` aplicada dos veces (idempotente) dentro de la transacción revertida. Módulo V1.1, fuera del piloto:
+  [MODULO_RENDICIONES_LIQUIDACIONES.md](MODULO_RENDICIONES_LIQUIDACIONES.md).
+- Restauración del respaldo: aprobada.
+
+**B. Simuladas (navegador con red falsa)**
+- XSS: 21 ejecuciones → 0.
+- Circuito del vendedor: doble clic, sin conexión con sincronización usando la misma clave, rechazo del servidor, pago con corte y reintento, validación de importes y del pago mínimo.
+- Caja del cajero, los 6 roles sin errores de JavaScript, cierre de sesión, pendientes aislados por usuario.
+- Preventista: crea pedido; los controles quedan ocultos para los roles que el servidor rechaza.
+
+**C. Contra Supabase real**
+- Hechas, solo de lectura: Auth operativo, registro desactivado, función `forma-admin-users` desplegada, funciones clave existentes y cerradas para `anon`.
+- **Pendiente:** todo el circuito con escritura ([PRUEBA_INTEGRAL_PILOTO.md](PRUEBA_INTEGRAL_PILOTO.md), partes A6–A9, B y C).
+
+## Archivos modificados o creados
+
+- **Código:** `app.js`, `inventory.js`, `index.html`, `sw.js`, `manifest.json`, `icon-192.png` (nuevo), `icon-512.png` (nuevo).
+- **Migraciones:**
+  - nuevas: `20261104120000_…`, `20261104130000_…`, `20261104140000_…`;
+  - renombradas: `202610180003_forma_inventory_operations.sql`, `202610180004_guard_order_delivery_payment.sql`, `202610180006_forma_cash_module.sql`.
+- **Documentación:** `README.md`, `docs/ROADMAP_SISTEMA_FORMA.md`, `docs/CONCILIACION_V4.md`, `docs/PROCEDIMIENTO_PUESTA_EN_MARCHA.md`, `docs/PRUEBA_INTEGRAL_PILOTO.md`, `docs/GUIA_OPERACION_PILOTO.md`, `docs/ESTADO_ACTUAL_DESARROLLO.md`, `docs/PROPUESTA_INTEGRACION_PILOTO.md`.
+- **Pruebas:** `supabase/tests/representative_commission_circuit.sql` (nueva; no se publica en Cloudflare).
+- **Módulo V1.1 (fuera del piloto):** `supabase/migrations/20261106120000_forma_representative_remittances_settlements.sql`,
+  `supabase/tests/representative_remittances_settlements.sql`, sección de rendiciones en `representatives.js`, `docs/MODULO_RENDICIONES_LIQUIDACIONES.md`.
+- **Propuesta ejecutiva:** `docs/PUESTA_EN_MARCHA_SISTEMA_FORMA_INTERNO.md`.
+- **Respaldos de los originales**, fuera del repositorio: `C:\Respaldos\FORMA\codigo_original_20261104\`, `C:\Respaldos\FORMA\migraciones_duplicadas_original_20261104\`, `C:\Respaldos\FORMA\interfaz_original_20261104\`.
+
+## Problemas pendientes (técnicos)
+
+1. Prueba integral con Supabase real.
+2. Aplicar `20261104140000` en FORMA PRUEBAS.
+3. Alinear el historial de migraciones remoto antes de cualquier `db push`.
+4. La lista de Pedidos muestra importes a producción y a reparto (el V4 pide que producción no vea importes).
+5. No se pueden buscar ni reutilizar clientes existentes.
+6. No hay CSP; `cliente.js` sin escapar (portal V2).
+7. Paginación de tableros (100, 150, 200 registros).
+8. Restauración en un proyecto Supabase con dueños y permisos.
+9. Pruebas en tablet y celular.
+
+## Decisiones comerciales pendientes
+
+1. ¿El cajero cobra pedidos?
+2. ¿Se cobra sobre presupuestos?
+3. ¿Cada vendedor cobra cualquier pedido o solo los suyos?
+4. ¿El efectivo exige caja abierta?
+5. Confirmar el anticipo 100 % / 50 % y si la seña excluye el delivery.
+6. Recargo por cuotas del 12 %.
+7. **Preventista:** tasa provisional de pruebas 10 % (confirmada; la real queda pendiente), base de cálculo (subtotal hoy; el V4 dice cobro neto sin delivery), si puede cargar anticipos (hoy sí, al crear) y cobros posteriores (hoy no). Rendiciones y liquidaciones: 10 decisiones en [MODULO_RENDICIONES_LIQUIDACIONES.md](MODULO_RENDICIONES_LIQUIDACIONES.md) §5.
+8. Tarifas de delivery.
+9. Descuentos y topes.
+10. Usar FORMA PRUEBAS como base del piloto.
+
+## Bloqueos que requieren autorización
+
+El orden completo y el procedimiento de Git están en [PROPUESTA_INTEGRACION_PILOTO.md](PROPUESTA_INTEGRACION_PILOTO.md).
+Copia protegida de esta carpeta: `C:\Respaldos\FORMA\copia_local_20261106\`, con sus huellas SHA256.
+
+| Acción | Sistema | Riesgo | Respaldo | Reversión |
+|---|---|---|---|---|
+| Respaldo nuevo (lo ejecuta el responsable) | FORMA PRUEBAS (lectura) | Nulo | — | — |
+| Aplicar `20261104140000` en el SQL Editor | FORMA PRUEBAS | Bajo (solo permisos) | Respaldo del día | `revoke` en el procedimiento |
+| Crear cuentas de empleados y de prueba (las crea el responsable) | Auth de FORMA PRUEBAS | Bajo | — | Desactivar el usuario |
+| Prueba integral con datos "PRUEBA E2E" | FORMA PRUEBAS | Bajo (quedan pedidos de prueba) | Respaldo del día | Cancelar los pedidos |
+| Llevar los cambios a Git: commit y push a una rama de vista previa y después a la rama de trabajo | GitHub y Cloudflare | Medio | Respaldos locales | Rollback de Cloudflare / `git revert` |
+
+## Próxima tarea exacta
+
+1. El responsable autoriza el paquete de arriba.
+2. Hace el respaldo y aplica `20261104140000`.
+3. Crea las cuentas de prueba.
+4. Abre `http://localhost:8771`. Es la vista previa local: se levanta con `servidor.ps1` sobre la carpeta generada por `construir_dist.ps1`, los dos en la carpeta temporal de la sesión, o reconstruyendo desde el repositorio.
+5. Ejecuta [PRUEBA_INTEGRAL_PILOTO.md](PRUEBA_INTEGRAL_PILOTO.md).
+
+## Nota operativa: PostgreSQL local
+
+- Versión: **PostgreSQL 17.11**. Servicio: **`postgresql-x64-17`**. Arranque: **manual**. Después de reiniciar la computadora queda detenido.
+- Verificar el estado (PowerShell común):
+  ```powershell
+  Get-Service postgresql-x64-17
+  ```
+- Si dice `Stopped`, iniciarlo desde **PowerShell como administrador**:
+  ```powershell
+  Start-Service postgresql-x64-17
+  ```
+- El servidor debe seguir **restringido a localhost** (`listen_addresses='localhost'`; `pg_hba.conf` solo 127.0.0.1 y ::1). No abrirlo a la red.
+- Si una prueba falla con *"Connection refused"* en el puerto 5432, el servicio está detenido: **no reinstalar PostgreSQL ni cambiar
+  contraseñas**. Alcanza con iniciar el servicio.
+
+## Riesgos de publicación
+
+- Publicar `inventory.js` sin la migración rompe solo la edición de insumos.
+- Si los equipos no recargan, pueden seguir con el `app.js` viejo (vulnerable). La caché `v5` y `?v=` lo fuerzan, pero hay que hacer Ctrl+F5.
+- FORMA PRUEBAS es plan Free: sin respaldos automáticos y se pausa si queda inactivo.
+- El historial de migraciones remoto está desalineado: **no usar `db push`**.
+
+## Resultado de la prueba de preventista (06/11/2026)
+
+Ejecutada en `forma_test_b` con datos ficticios, dentro de una transacción revertida: al terminar quedaron 0 pedidos y 0 usuarios.
+Archivo: `supabase/tests/representative_commission_circuit.sql`. Resultado final: **26 aprobadas, 0 fallidas**.
+
+| # | Control | Resultado |
+|---|---|---|
+| 1 | Preventista no habilitada no puede vender | Aprobada (`PREVENTISTA_NO_HABILITADO`) |
+| 2–3 | Admin habilita a la preventista y fija una tasa ficticia del 10 % | Aprobadas |
+| 4–5 | La preventista crea un presupuesto a precio oficial (3000), atribuido a ella | Aprobadas |
+| 6 | No puede bajar el precio | Aprobada (`PRICE_CHANGED`) |
+| 7–11 | Aislamiento: cada preventista ve solo sus pedidos y clientes; ventas ve el pedido | Aprobadas |
+| 12–13 | No registra cobros posteriores ni cambia estados | Aprobadas |
+| 14 | Informativo: **sí puede cargar un anticipo al crear el pedido** | Confirmado (requiere decisión comercial) |
+| 15 | Ventas cobra el pedido de la preventista | Aprobada |
+| 16 | Cobrado pero sin entregar: comisión 0 | Aprobada |
+| 17–20 | Circuito real: ventas confirma → cola de producción → producción completa (listo) → ventas entrega (retiro) | Aprobadas |
+| 21 | No retroactiva: una tasa posterior a la creación del pedido no se aplica (`sin_regla`, 0) | Aprobada |
+| 22 | **Positiva: entregado y totalmente cobrado → comisión estimada 300 (10 % de 3000), `estimado_elegible`** | Aprobada |
+| 23–26 | Otra preventista no ve sus comisiones; no modifica su tasa; no ve costos; si se la suspende, no vende | Aprobadas |
+
+Notas:
+- La comisión se estima solo con el pedido **entregado y totalmente cobrado**, sobre el subtotal, con la tasa vigente **al crear el pedido**.
+- Dentro de una sola transacción, la tasa (fechada con `clock_timestamp()`) queda posterior al pedido (fechado con `now()`). Por eso
+  el control 22 adelanta una hora la fecha de la tasa, como preparación de la prueba. En el uso real esto no ocurre: la tasa se fija
+  antes de las ventas. **Un pedido cargado antes de fijar la tasa de la preventista no genera comisión estimada.**
+- Las correcciones fueron todas de la prueba; el código del sistema no se modificó.
