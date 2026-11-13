@@ -59,6 +59,17 @@ No contiene contraseñas ni credenciales.
   `12_construir_forma_produccion.ps1`, `config.js` por entorno en el build de Cloudflare.
 - Aceptación: [PRUEBAS_ACEPTACION.md](PRUEBAS_ACEPTACION.md). Web comercial: [CONTRATOS_WEB_COMERCIAL.md](CONTRATOS_WEB_COMERCIAL.md).
 
+## Publicación controlada del piloto V2 (13/11/2026, autorizada)
+
+- Respaldo nuevo `C:\Respaldos\FORMA\2026-11-13\forma_pruebas_20261113.dump` (huella verificada, 657 entradas) restaurado sin errores
+  en `forma_restore_20261113` (0 inconsistencias).
+- **Aplicadas en FORMA PRUEBAS** con `10_aplicar_caja_combinada.ps1`: `20261113120000`, `20261113130000`, `20261113140000`. Controles
+  previos y posteriores aprobados; funciones de caja idénticas a los archivos probados; 6 pedidos y 7 pagos sin cambios; 0 permisos
+  de caja otorgados. Sin registrar en `schema_migrations` (sin db push ni migration repair).
+- Sitio principal compatible: archivos sin cambios y funciones de caja con la misma firma. Sin sesión, las funciones nuevas se rechazan.
+- **`piloto-20261106` = `afd771c`** (push sin forzar). Vista previa con archivos idénticos al commit, caché v6, Montserrat, «Olvidé mi
+  contraseña», Inicio y Nueva venta. Navegación por rol con cuentas reales: pendiente de la revisión visual.
+
 ## Bloqueos para usar SISTEMA FORMA en el negocio (13/11/2026)
 
 Verificado el 13/11 (solo lectura): registro público de Supabase **deshabilitado** (`disable_signup=true`, sin usuarios anónimos);

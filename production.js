@@ -17,7 +17,7 @@ function render(){
  const filtered=jobs.filter(j=>filter==='all'||(filter==='active'?j.status!=='completed':j.status===filter));
  root.innerHTML='<div class="row"><h2>Producción</h2><button class="btn w" id="productionRefresh">Actualizar</button></div><div id="productionMessage"></div>'+
  '<div class="kpiGrid">'+[['En cola',counts.queued],['En proceso',counts.in_progress],['Pruebas pendientes',counts.proof_pending],['Bloqueados',counts.blocked],['Terminados',counts.completed]].map(([name,n])=>'<div class="kpi"><div class="muted">'+esc(name)+'</div><b>'+Number(n||0)+'</b></div>').join('')+'</div>'+
- '<div class="box"><b>Insumos de producción</b><div class="muted">'+stock.length+' insumos activos · '+low.length+' en mínimo o agotados. Los consumos se registran por trabajo.</div>'+(low.length?'<div class="notice">Reponer: '+low.slice(0,12).map(i=>esc(i.name)+' ('+Number(i.stock).toLocaleString('es-AR')+' '+esc(i.unit)+')').join(' · ')+'</div>':'')+'</div>'+
+ (materials?'<div class="box"><b>Insumos de producción</b><div class="muted">'+stock.length+' insumos activos · '+low.length+' en mínimo o agotados. Los consumos se registran por trabajo.</div>'+(low.length?'<div class="notice">Reponer: '+low.slice(0,12).map(i=>esc(i.name)+' ('+Number(i.stock).toLocaleString('es-AR')+' '+esc(i.unit)+')').join(' · ')+'</div>':'')+'</div>':'')+
  '<div class="tabs">'+[['active','Activos'],['queued','En cola'],['in_progress','En proceso'],['proof_pending','Pruebas'],['blocked','Bloqueados'],['completed','Terminados'],['all','Todos']].map(([id,label])=>'<button class="tab '+(filter===id?'on':'')+'" data-prod-filter="'+id+'">'+label+'</button>').join('')+'</div>'+
  (filtered.length?filtered.map(j=>{
  const staffOptions='<option value="">Sin asignar</option>'+staff.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===j.assigned_to?'selected':'')+'>'+esc(p.name)+'</option>').join('');
@@ -34,12 +34,12 @@ function render(){
  '<div class="two"><div class="field"><label>Estado del trabajo</label><select data-prod-status>'+statusOptions+'</select></div><div class="field"><label>Responsable</label><select data-prod-assignee>'+staffOptions+'</select></div></div>'+
  '<div class="two"><div class="field"><label>Fecha y hora límite</label><input data-prod-due type="datetime-local" value="'+esc(dt(j.due_at))+'"></div><div class="field"><label>Observaciones de producción</label><input data-prod-note maxlength="1000" value="'+esc(j.notes||'')+'" placeholder="Material, terminación, instrucciones..."></div></div>'+
  '<div class="row" style="flex-wrap:wrap"><div class="muted">Creado: '+dates(j.created_at)+' · '+(j.paid_amount==null?(j.payment_ok?'Pago habilitante registrado':'Pago pendiente'):'Pago: $'+Number(j.paid_amount||0).toLocaleString('es-AR'))+'</div><button class="btn y" data-prod-save="'+esc(j.id)+'">Guardar avance</button></div>'+
- '<div style="margin-top:14px;padding-top:12px;border-top:1px solid #eee"><b>Materiales consumidos</b>'+
+ (materials?'<div style="margin-top:14px;padding-top:12px;border-top:1px solid #eee"><b>Materiales consumidos</b>'+
  (usages.filter(u=>u.job_id===j.id).length?usages.filter(u=>u.job_id===j.id).map(u=>'<div class="muted">−'+esc(u.quantity)+' '+esc(u.unit)+' · '+esc(u.item_name)+' · '+dates(u.created_at)+' · '+esc(u.actor||'Operador')+'</div>').join(''):'<div class="muted">Sin consumo registrado.</div>')+
  (['in_progress','proof_pending','approved'].includes(j.status)?'<div class="two" style="margin-top:10px"><div class="field"><label>Insumo</label><select data-material-item><option value="">Seleccionar material</option>'+stock.map(i=>'<option value="'+esc(i.id)+'">'+esc(i.name)+' · '+Number(i.stock).toLocaleString('es-AR')+' '+esc(i.unit)+(Number(i.stock)<=Number(i.min_stock)?' · BAJO':'')+'</option>').join('')+'</select></div>'+
  '<div class="field"><label>Cantidad consumida</label><input data-material-qty type="number" min="0.001" step="0.001" placeholder="Ej. 12"></div></div>'+
  '<button class="btn w" data-material-consume="'+esc(j.id)+'">Registrar consumo del pedido</button>':'<div class="muted">Para registrar consumo, guardá primero el estado «En producción». No se registran consumos nuevos al terminar o bloquear el trabajo.</div>')+
- '</div></div>';
+ '</div>':'')+'</div>';
  }).join(''):'<div class="box">No hay trabajos en este filtro. Los pedidos confirmados y con el anticipo requerido se incorporan automáticamente al tablero.</div>')+
  '<div class="muted" style="margin:12px 0">Los cambios quedan registrados en el historial del pedido. Al completar todos sus trabajos, el pedido pasa a «Listo».</div>';
  $p('productionRefresh').onclick=refresh;
@@ -83,7 +83,9 @@ function render(){
 async function refresh(){
  const root=$p('productionSection');if(!root)return;
  if(!board)root.innerHTML='<div class="notice">Cargando tablero de producción…</div>';
- try{[board,materials,previews]=await Promise.all([rpc('forma_production_board',{}),rpc('forma_production_materials',{}),rpc('forma_recipe_job_preview',{})]);render()}catch(e){root.innerHTML='<div class="err">No se pudo cargar Producción: '+esc(e.message)+'</div>'}
+ // Insumos y consumos son solo de administración y producción; ventas ve y actualiza el tablero.
+ const stockAccess=['admin','production'].includes(profile?.role);
+ try{[board,materials,previews]=await Promise.all([rpc('forma_production_board',{}),stockAccess?rpc('forma_production_materials',{}):null,rpc('forma_recipe_job_preview',{})]);render()}catch(e){root.innerHTML='<div class="err">No se pudo cargar Producción: '+esc(e.message)+'</div>'}
 }
 window.loadProduction=refresh;
 })();

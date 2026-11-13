@@ -71,7 +71,7 @@ function pendingCard(){
 }
 async function refresh(){
  const root=el();if(!root||!profile)return;if(busy)return;busy=true;
- const c=can(),name=profile.display_name||session?.user?.email||'';
+ const c=can(),name=String(profile.display_name||session?.user?.email||'').split('@')[0];
  const fecha=new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
  root.innerHTML='<div class="dashHead"><div><h1>Hola, '+esc(name.split(' ')[0])+'</h1><div class="muted">'+esc(fecha)+' · '+esc(document.getElementById('roleBadge')?.textContent||'')+'</div></div><button class="btn w" id="dashReload">Actualizar</button></div>'+
   (navigator.onLine?'':'<div class="dashAlert off">Sin conexión. Podés seguir cargando pedidos: se guardan en este dispositivo y se envían al volver la conexión.</div>')+
