@@ -32,7 +32,13 @@ No contiene contraseñas ni credenciales.
 - **Efecto en el sitio principal (misma base):** una cuenta de producción vería "Pago: $0" y Pedidos vacío hasta publicar el código nuevo.
 - Alta de cuentas de prueba: [ALTA_CUENTAS_PRUEBA_E2E.md](ALTA_CUENTAS_PRUEBA_E2E.md).
 - **13/11:** recuperación de contraseña («Olvidé mi contraseña» + pantalla de contraseña nueva) implementada en `app.js` e `index.html`,
-  probada con Supabase Auth simulado. Detalle: [RECUPERACION_CONTRASENA.md](RECUPERACION_CONTRASENA.md). Commit local, sin push.
+  probada con Supabase Auth simulado. Detalle: [RECUPERACION_CONTRASENA.md](RECUPERACION_CONTRASENA.md).
+- **13/11: recuperación publicada** en `piloto-20261106` (commits `f498481` y `7c1a34d`, sin forzar). Vista previa verificada
+  (archivos idénticos, «Olvidé mi contraseña» visible, enlaces vencidos e inválidos correctos). Sitio principal y producción sin cambios.
+- **13/11: PRUEBA E2E Ventas inició sesión** en la vista previa (rol VENDEDOR, catálogo y módulos permitidos). Su email válido es
+  el registrado en Authentication → Users, no el alias de la guía.
+- **13/11 (local, sin publicar):** permiso combinado vendedor + caja (caso Vani), migración `20261113120000` y controles de
+  integración E2E (`C:\FORMA\operacion\9_control_e2e.ps1`). Detalle: [CONTROLES_INTEGRACION_E2E.md](CONTROLES_INTEGRACION_E2E.md).
 
 ## Funcionalidades terminadas (localmente)
 
