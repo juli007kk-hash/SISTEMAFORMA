@@ -60,5 +60,6 @@ en la prueba, esa caja es el turno E2E.
 - Archivos: `supabase/migrations/20261113120000_forma_staff_cash_capability.sql`, `supabase/tests/staff_cash_capability.sql`, `app.js`.
 - **Control interno recomendado:** si la misma persona vende, cobra y cierra la caja, el admin debería revisar cada cierre
   (diferencia y egresos). No es una regla comercial nueva: es una recomendación de control.
+- SQL para el SQL Editor, con estado previo, verificación y reversión: [sql/sql_editor_caja_combinada_20261113120000.sql](sql/sql_editor_caja_combinada_20261113120000.sql).
 - Para usarlo en FORMA PRUEBAS hace falta autorizar la migración y publicar `app.js`. Sin la migración, la vista previa sigue
   funcionando igual (el vendedor no ve Caja).

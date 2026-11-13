@@ -1,5 +1,8 @@
 # SISTEMA FORMA — Alta de cuentas de prueba E2E (06/11/2026)
 
+> **Reemplazado el 13/11:** solo se usa la cuenta PRUEBA E2E Ventas (ya creada). No crear las demás.
+> Cuentas definitivas del personal: [ALTA_PERSONAL_DEFINITIVO.md](ALTA_PERSONAL_DEFINITIVO.md).
+
 Dónde: vista previa https://piloto-20261106.sistemaforma.pages.dev, con la sesión del **admin actual**. Base: FORMA PRUEBAS.
 Las contraseñas las elige e ingresa el responsable: no se escriben en este documento, en el chat ni en el repositorio.
 

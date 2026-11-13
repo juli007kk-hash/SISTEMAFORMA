@@ -44,6 +44,28 @@ No contiene contraseñas ni credenciales.
 - **13/11: decisión de arquitectura** (núcleo único + interno + web comercial): [ARQUITECTURA_ECOSISTEMA_FORMA.md](ARQUITECTURA_ECOSISTEMA_FORMA.md).
   No cambia la prioridad: terminar el interno.
 
+## Bloqueos para usar SISTEMA FORMA en el negocio (13/11/2026)
+
+Verificado el 13/11 (solo lectura): registro público de Supabase **deshabilitado** (`disable_signup=true`, sin usuarios anónimos);
+sin sesión, 0 pedidos, renglones, pagos, clientes y perfiles; caja y costos rechazados. Privacidad de producción y preventistas:
+aplicada en FORMA PRUEBAS (política sin producción, tablero sin importes) y probada localmente (20/20, 26/26, 49 controles);
+falta confirmarla con las cuentas reales ([PRUEBA_E2E_ROLES.md](PRUEBA_E2E_ROLES.md)).
+
+| # | Bloqueo | Tipo | Qué lo destraba |
+|---|---|---|---|
+| 1 | Prueba E2E sin completar y cuentas definitivas sin crear (Lulú admin, Vani vendedor + caja, Delivery repartidor; Julián se conserva). Preventistas: función futura | Operativo / autorización | [ALTA_PERSONAL_DEFINITIVO.md](ALTA_PERSONAL_DEFINITIVO.md): solo PRUEBA E2E Ventas como cuenta temporal |
+| 2 | Vani (vendedor + caja) no puede operar caja: migración `20261113120000` y `app.js` sin aplicar/publicar | Autorización | Aplicar el SQL preparado y publicar en la vista previa |
+| 3 | El código nuevo solo está en la vista previa; el sitio principal tiene la versión anterior (producción vería "Pago: $0", sin recuperación de contraseña) | Autorización | Decidir con qué dirección opera el negocio y publicar en la rama de producción |
+| 4 | El backend es FORMA PRUEBAS (plan Free, sin respaldos automáticos) | Decisión | Elegir proyecto definitivo y política de respaldo antes de cargar datos reales |
+| 5 | Correo integrado de Supabase con límite muy bajo por hora (recuperación de contraseñas) | Configuración | SMTP propio |
+| 6 | Decisiones comerciales mínimas: cobro por caja (hoy rechazado), anticipo en efectivo de preventistas que entra a la caja del local, tasas reales, rendiciones, tarifas de delivery | Comercial | Aprobación del responsable |
+| 7 | Inventario y recetas reales sin cargar (1 insumo, 0 recetas) | Operativo | Cargar datos reales (no se inventan) |
+| 8 | Registro de migraciones remoto desalineado (`20261104140000` y `20261106130000` aplicadas sin registrar) | Técnico | Conciliar con autorización antes de usar la CLI |
+| 9 | Sin prueba en celular y tablet reales (preventista sin conexión) | Operativo | Probar en los dispositivos del negocio |
+
+No bloqueantes, ya registrados: permisos amplios de `anon` mitigados por RLS; `forma-admin-users` responde 500 ante token inválido;
+protección de contraseñas filtradas; alta automática de Auth como vendedor (mantener registro público deshabilitado).
+
 ## Funcionalidades terminadas (localmente)
 
 | Área | Qué quedó |
