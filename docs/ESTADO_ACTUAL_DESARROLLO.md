@@ -39,6 +39,10 @@ No contiene contraseñas ni credenciales.
   el registrado en Authentication → Users, no el alias de la guía.
 - **13/11 (local, sin publicar):** permiso combinado vendedor + caja (caso Vani), migración `20261113120000` y controles de
   integración E2E (`C:\FORMA\operacion\9_control_e2e.ps1`). Detalle: [CONTROLES_INTEGRACION_E2E.md](CONTROLES_INTEGRACION_E2E.md).
+- **13/11: control «antes» en FORMA PRUEBAS** (solo lectura): 6 pedidos, 7 pagos, 6 clientes, 4 usuarios; 0 cajas abiertas;
+  0 datos E2E. Solo existe la cuenta PRUEBA E2E Ventas: faltan Caja, Producción, Reparto y Preventista.
+- **13/11: decisión de arquitectura** (núcleo único + interno + web comercial): [ARQUITECTURA_ECOSISTEMA_FORMA.md](ARQUITECTURA_ECOSISTEMA_FORMA.md).
+  No cambia la prioridad: terminar el interno.
 
 ## Funcionalidades terminadas (localmente)
 

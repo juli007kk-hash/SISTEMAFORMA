@@ -2,6 +2,13 @@
 
 Actualizado: 04/11/2026. Rama: `desarrollo/sprint-02-consolidacion`.
 
+> **Decisión del 13/11/2026:** SISTEMA FORMA es un ecosistema con un núcleo de datos único y dos productos:
+> **SISTEMA FORMA INTERNO** (personal y preventistas) y **WEB COMERCIAL FORMA** (público y clientes).
+> Orden: 1) interno en funcionamiento (prioridad absoluta) · 2) experiencia de preventistas · 3) web comercial · 4) aliados,
+> automatizaciones e IA. Arquitectura, reutilización y bloqueos: [ARQUITECTURA_ECOSISTEMA_FORMA.md](ARQUITECTURA_ECOSISTEMA_FORMA.md).
+> La "VERSIÓN 2 — PLATAFORMA COMERCIAL" de abajo pasa a ser la base de la web comercial (fase 3).
+> Bloqueante para abrir registro de clientes: hoy cada usuario nuevo de Auth queda como vendedor activo.
+
 Este documento reúne las ideas y decisiones desarrolladas hasta hoy (README, `docs/01_PLAN_INTEGRACION_FORMA.md`,
 `docs/02_CRITERIOS_ACEPTACION.md`, `SPRINT_01_ESTADO_Y_PRUEBAS.md` y los `readme*.txt` de versiones anteriores).
 No inventa funciones: cada ítem indica su estado real.
