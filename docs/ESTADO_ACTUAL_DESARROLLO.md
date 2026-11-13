@@ -17,6 +17,23 @@ No contiene contraseñas ni credenciales.
   (`public` y `auth`): no incluye Storage, funciones Edge ni configuración del proyecto.
 - Propuesta ejecutiva única: [PUESTA_EN_MARCHA_SISTEMA_FORMA_INTERNO.md](PUESTA_EN_MARCHA_SISTEMA_FORMA_INTERNO.md). Scripts en `C:\FORMA\operacion\`.
 
+## Integración controlada (06/11/2026, autorizada)
+
+- **Validación previa (solo lectura):** FORMA PRUEBAS coincide con la base local de pruebas en políticas (21), funciones, columnas y
+  disparadores. Única diferencia ajena: `forma_representative_order_attribution` solo difiere en un salto de línea (misma lógica).
+  0 turnos de caja abiertos. Resultados en `C:\FORMA\operacion\resultado_validacion\`.
+- **Migraciones aplicadas en FORMA PRUEBAS** (una transacción con controles previos y posteriores, `8_aplicar_migraciones_forma_pruebas.ps1`):
+  `20261104140000` (inventario) y `20261106130000` (producción sin importes). Verificado: editar insumo sí, costo y autor ocultos;
+  política de pedidos sin producción; huella del tablero `db199d76…` idéntica al archivo probado. Datos sin cambios (6 pedidos, 7 pagos, 3 usuarios).
+- **Registro de migraciones:** no se usó db push ni migration repair, por lo que estas dos versiones **no figuran** en
+  `supabase_migrations.schema_migrations` (última registrada: `20261021041602`). Antes de usar la CLI de Supabase hay que conciliarlo con autorización.
+- **Commit `5d846d0`** subido solo a `piloto-20261106` (sin forzar). La vista previa sirve `app.js`, `production.js`, `sw.js` e `index.html`
+  idénticos al commit. El sitio principal sigue sin cambios.
+- **Efecto en el sitio principal (misma base):** una cuenta de producción vería "Pago: $0" y Pedidos vacío hasta publicar el código nuevo.
+- Alta de cuentas de prueba: [ALTA_CUENTAS_PRUEBA_E2E.md](ALTA_CUENTAS_PRUEBA_E2E.md).
+- **13/11:** recuperación de contraseña («Olvidé mi contraseña» + pantalla de contraseña nueva) implementada en `app.js` e `index.html`,
+  probada con Supabase Auth simulado. Detalle: [RECUPERACION_CONTRASENA.md](RECUPERACION_CONTRASENA.md). Commit local, sin push.
+
 ## Funcionalidades terminadas (localmente)
 
 | Área | Qué quedó |

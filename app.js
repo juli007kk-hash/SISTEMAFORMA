@@ -32,6 +32,51 @@ async function refreshSession(){
  if(!r.ok){if(r.status>=500||r.status===429)throw Error('Servicio de acceso temporalmente no disponible');session=null;STORE.del('forma_session');return false}
  const d=await r.json();session=d;STORE.set('forma_session',d);return true;
 }
+// Recuperación de contraseña (Supabase Auth, flujo oficial /recover + /user). El enlace del correo vuelve con el
+// token en el fragmento (#), que nunca llega al servidor: se lee una vez, se borra de la barra de direcciones y queda
+// solo en memoria. No se guarda, no se registra en consola y no se incluye en mensajes.
+const RECOVERY_EXPIRED='El enlace de recuperación venció o ya se usó. Pedí uno nuevo.';
+function readAuthRedirect(){
+ const h=new URLSearchParams(location.hash.slice(1)),q=new URLSearchParams(location.search);
+ const failed=h.get('error')||h.get('error_code')||q.get('error')||q.get('error_code');
+ const anyToken=h.has('access_token')||h.has('refresh_token'),token=h.get('type')==='recovery'?h.get('access_token'):null;
+ if(!failed&&!anyToken)return null;
+ ['error','error_code','error_description'].forEach(k=>q.delete(k));
+ history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:''));
+ // Un token que no es de recuperación (alta, invitación) no se usa en esta app: solo se borra de la dirección.
+ if(!failed&&!token)return null;
+ const expiresAt=Number(h.get('expires_at'))||Date.now()/1000+Number(h.get('expires_in')||0);
+ if(failed||!token||expiresAt*1000<=Date.now())return {expired:true};
+ return {token,expiresAt};
+}
+let recovery=readAuthRedirect();
+async function requestRecovery(email){
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Ingresá un email válido.');
+ let r;try{r=await fetch(SURL+'/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin),{method:'POST',headers:{apikey:SKEY,'Content-Type':'application/json'},body:JSON.stringify({email})})}
+ catch{throw Error('Sin conexión. Volvé a intentar cuando tengas internet.')}
+ if(r.status===429)throw Error('Se pidieron demasiados enlaces. Esperá unos minutos y volvé a intentar.');
+ if(r.status>=500)throw Error('Servicio de acceso temporalmente no disponible. Volvé a intentar más tarde.');
+ // Cualquier otra respuesta muestra el mismo aviso: no se revela si el email tiene cuenta.
+}
+async function saveNewPassword(a,b){
+ if(a.length<12)throw Error('La contraseña debe tener al menos 12 caracteres.');
+ if(a!==b)throw Error('Las dos contraseñas no coinciden.');
+ if(!recovery?.token||recovery.expiresAt*1000<Date.now()){recovery={expired:true};throw Error(RECOVERY_EXPIRED)}
+ let r;try{r=await fetch(SURL+'/auth/v1/user',{method:'PUT',headers:{apikey:SKEY,Authorization:'Bearer '+recovery.token,'Content-Type':'application/json'},body:JSON.stringify({password:a})})}
+ catch{throw Error('Sin conexión. La contraseña no se cambió; volvé a intentar.')}
+ let d={};try{d=await r.json()}catch{}
+ if(r.status===401||r.status===403){recovery={expired:true};throw Error(RECOVERY_EXPIRED)}
+ if(!r.ok){
+  if(d.error_code==='same_password'||/different from the old/i.test(d.msg||''))throw Error('La contraseña nueva debe ser distinta de la anterior.');
+  if(r.status===422)throw Error('La contraseña no cumple los requisitos de seguridad. Probá con una más larga.');
+  if(r.status===429)throw Error('Demasiados intentos. Esperá unos minutos.');
+  throw Error('No se pudo guardar la contraseña. Si el problema continúa, pedí un enlace nuevo.');
+ }
+ // Cierra la sesión temporal de recuperación: el ingreso se hace con la contraseña nueva.
+ const t=recovery.token;recovery=null;
+ fetch(SURL+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:SKEY,Authorization:'Bearer '+t}}).catch(()=>{});
+}
+function authView(v){['loginForm','forgotForm','resetForm'].forEach(id=>$(id).classList.toggle('hide',id!==v))}
 async function ensureSession(){if(!session)return false;if(session.expires_at && session.expires_at*1000<Date.now()+60000)return refreshSession();return true}
 function pendingForUser(){return STORE.get('forma_pending_orders',[]).filter(x=>x.actor_id===session?.user?.id)}
 function network(){
@@ -293,8 +338,20 @@ async function saveRole(id){if(id===session.user.id)return alert('Tu rol adminis
 async function deleteUser(id){if(!confirm('¿Desactivar este usuario? Se conserva su historial de pedidos.'))return;try{await adminUserApi('DELETE',{user_id:id});loadAdminUsers()}catch(e){alert(e.message)}}
 
 $('loginBtn').onclick=async()=>{msg($('loginMsg'),'');$('loginBtn').disabled=true;$('loginBtn').textContent='Ingresando…';try{await login($('email').value.trim(),$('password').value);await start()}catch(e){msg($('loginMsg'),e.message,'err')}finally{$('loginBtn').disabled=false;$('loginBtn').textContent='Ingresar'}};$('logoutBtn').onclick=()=>{STORE.del('forma_session');try{Object.keys(localStorage).filter(k=>k.startsWith('forma_profile_')).forEach(k=>localStorage.removeItem(k))}catch{}location.reload()};document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeOv(b.dataset.close));document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)closeOv(o.id)}));
+$('forgotBtn').onclick=()=>{msg($('loginMsg'),'');$('forgotEmail').value=$('email').value.trim();authView('forgotForm')};
+$('forgotBackBtn').onclick=()=>{msg($('loginMsg'),'');authView('loginForm')};
+$('forgotSendBtn').onclick=async()=>{const b=$('forgotSendBtn');msg($('loginMsg'),'');b.disabled=true;let wait=0;
+ try{await requestRecovery($('forgotEmail').value.trim());wait=60;msg($('loginMsg'),'Si el email corresponde a una cuenta, vas a recibir un enlace para crear una contraseña nueva. Revisá también Spam. El enlace sirve una sola vez y vence en poco tiempo.','okmsg')}
+ catch(e){msg($('loginMsg'),e.message,'err')}
+ finally{if(!wait){b.disabled=false;return}const tick=()=>{if(wait<=0){b.disabled=false;b.textContent='Enviar enlace';return}b.textContent='Reenviar en '+wait+' s';wait--;setTimeout(tick,1000)};tick()}};
+$('resetSaveBtn').onclick=async()=>{const b=$('resetSaveBtn');msg($('loginMsg'),'');b.disabled=true;
+ try{await saveNewPassword($('newPass').value,$('newPass2').value);$('newPass').value=$('newPass2').value='';authView('loginForm');msg($('loginMsg'),'Contraseña actualizada. Ingresá con tu email y la contraseña nueva.','okmsg')}
+ catch(e){if(recovery?.expired){$('newPass').value=$('newPass2').value='';authView('forgotForm')}msg($('loginMsg'),e.message,'err')}
+ finally{b.disabled=false}};
 async function start(){$('loginView').classList.add('hide');$('appView').classList.remove('hide');$('nav').classList.remove('hide');await loadProfile();await loadData();await syncPending()}
-window.addEventListener('online',()=>{network();syncPending()});window.addEventListener('offline',network);network();if(session)start().catch(e=>{
+window.addEventListener('online',()=>{network();syncPending()});window.addEventListener('offline',network);network();
+if(recovery?.token)authView('resetForm');else if(recovery?.expired){authView('forgotForm');msg($('loginMsg'),RECOVERY_EXPIRED,'err')}
+if(session&&!recovery)start().catch(e=>{
  $('appView').classList.add('hide');$('nav').classList.add('hide');$('loginView').classList.remove('hide');
  msg($('loginMsg'),isNetworkFailure(e)?'Para preparar el uso sin internet, iniciá sesión una vez con conexión.':'No se pudo abrir la cuenta. Verificá tu conexión o volvé a iniciar sesión.','err');
 });if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
