@@ -46,6 +46,15 @@ para pedir otro. Si llega un token que no es de recuperación, se borra de la di
 | Inicio de sesión normal | Sin cambios |
 | Consola y almacenamiento | Sin tokens |
 
+## Procedimiento para un usuario
+
+1. Buscar el email **registrado** de la cuenta en Supabase → Authentication → Users (o Admin → Usuarios). Usar solo ese correo,
+   aunque difiera de otra guía. No se cambia el correo ni se crea otra cuenta.
+2. Abrir el sitio, tocar **Olvidé mi contraseña**, escribir ese email y tocar **Enviar enlace**.
+3. Abrir el correo más reciente (revisar Spam) y tocar el enlace. Los enlaces anteriores quedan anulados.
+4. Escribir la contraseña nueva dos veces y guardar. La elige y la guarda la persona; no se anota en ningún documento.
+5. Ingresar con el email y la contraseña nueva.
+
 ## Recomendaciones
 
 - El correo integrado de Supabase tiene un límite muy bajo de envíos por hora y no está pensado para uso comercial: antes de usar el

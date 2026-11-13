@@ -14,6 +14,9 @@ Las contraseñas las elige e ingresa el responsable: no se escriben en este docu
 | PRUEBA E2E Preventista | Preventista | `<tu correo>+e2e-preventista@gmail.com` |
 
 - Las direcciones con "+" son de tu propia casilla de Gmail: no pertenecen a terceros y cualquier correo llega a tu bandeja.
+- **Cuentas ya creadas:** el email válido es **exclusivamente el registrado en Supabase → Authentication → Users** (o en
+  Admin → Usuarios). Puede no coincidir con esta tabla: por ejemplo, PRUEBA E2E Ventas se creó con otro correo. Para ingresar o
+  recuperar la contraseña usá ese correo registrado. No se cambia el correo ni se crea otra cuenta.
 - "Contraseña temporal": una distinta para cada cuenta, de 12 caracteres o más. Guardalas fuera del sistema.
 - Después de cada alta debe aparecer "Usuario creado." y la cuenta en la lista.
 
