@@ -8,7 +8,7 @@ await mkdir(out, { recursive: true });
 const rootFiles = new Set([
   'index.html', 'cliente.html', 'app.js', 'config.js', 'inventory.js',
   'delivery-guard.js', 'cash.js', 'production.js', 'recipes.js', 'reports.js', 'delivery.js', 'representatives.js',
-  'cliente.js', 'manifest.json', 'sw.js', 'logo.png', 'favicon.ico'
+  'cliente.js', 'dashboard.js', 'manifest.json', 'sw.js', 'logo.png', 'favicon.ico'
 ]);
 const imageExt = new Set(['.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif', '.ico', '.avif']);
 const allowedAssetExt = new Set([...imageExt, '.css', '.woff', '.woff2']);
@@ -36,6 +36,17 @@ for (const folder of ['assets', 'img', 'images']) {
 }
 for (const required of ['index.html', 'app.js', 'config.js', 'recipes.js', 'reports.js', 'sw.js']) {
   if (!(await readdir(out)).includes(required)) throw Error('Falta archivo obligatorio: ' + required);
+}
+// Configuración por entorno: si Cloudflare define las variables (p. ej. solo en "Production"), config.js apunta a ese proyecto.
+// Sin variables se publica el config.js del repositorio (FORMA PRUEBAS). Nunca se acepta una clave secreta o service_role.
+const envUrl = (process.env.FORMA_SUPABASE_URL || '').trim();
+const envKey = (process.env.FORMA_SUPABASE_PUBLISHABLE_KEY || '').trim();
+if (envUrl || envKey) {
+  if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(envUrl)) throw Error('FORMA_SUPABASE_URL inválida (https://<ref>.supabase.co)');
+  if (!/^sb_publishable_[A-Za-z0-9_-]{10,}$/.test(envKey)) throw Error('FORMA_SUPABASE_PUBLISHABLE_KEY inválida: solo claves sb_publishable_');
+  await writeFile(join(out, 'config.js'), '// Generado en el build para este entorno. Clave pública (publishable).\nwindow.FORMA_CONFIG=' +
+    JSON.stringify({ supabaseUrl: envUrl, supabasePublishableKey: envKey }) + ';\n');
+  console.log('SISTEMA FORMA: config.js generado para ' + envUrl.replace(/^https:\/\/([a-z0-9]{4}).*/, '$1…'));
 }
 await writeFile(join(out, '_headers'), [
   '/*',

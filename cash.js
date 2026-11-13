@@ -19,10 +19,11 @@ function render(){
  const noncash=methods.filter(m=>m.code!=='cash').reduce((a,m)=>a+Number(m.total||0),0);
  const movementList=moves.length?moves.map(m=>'<div class="adminRow"><div class="row" style="gap:12px;flex-wrap:wrap"><div><b>'+esc(m.kind==='payment'?'Cobro pedido #'+(m.order_number||'—'):m.kind==='expense'?'Egreso':'Ajuste')+'</b><div class="muted">'+fecha(m.created_at)+' · '+esc(m.method_name||'Sin medio')+'</div><div>'+esc(m.note||'')+'</div></div><b style="margin-left:auto">'+pesos(m.amount)+'</b></div></div>').join(''):'<div class="notice">Todavía no hay movimientos en esta caja.</div>';
  const historyList=history.length?history.map(h=>'<div class="adminRow"><div class="row" style="flex-wrap:wrap"><div><b>'+fecha(h.closed_at)+'</b><div class="muted">Apertura: '+fecha(h.opened_at)+'</div></div><div>Esperado '+pesos(h.expected_cash)+' · Contado '+pesos(h.counted_cash)+' · Diferencia <b>'+pesos(h.difference)+'</b></div></div></div>').join(''):'<div class="notice">Sin cierres anteriores.</div>';
- const unlinked=s.unlinked||{};
+ const unlinked=s.unlinked||{},repPending=s.representative_pending||{};
  root.innerHTML='<div class="row"><h2>Caja y finanzas</h2><button class="btn w" id="cashReload">Actualizar</button></div>'+
  '<div id="cashMessage"></div>'+
  (Number(unlinked.count)>0?'<div class="notice">Hay '+Number(unlinked.count)+' cobro(s) de los últimos 30 días por '+pesos(unlinked.total)+' sin turno de caja asociado. No se suman al saldo actual ni se duplican. Los cobros nuevos se vinculan automáticamente cuando hay una caja abierta.</div>':'')+
+ (Number(repPending.count)>0?'<div class="notice">Efectivo cobrado por preventistas en los últimos 30 días: '+pesos(repPending.total)+' ('+Number(repPending.count)+' cobro(s)). Está en poder de las preventistas: no se suma a esta caja.</div>':'')+
  (shift?
  '<div class="box"><div class="row"><h3>Caja abierta</h3><span class="muted">Desde '+fecha(shift.opened_at)+'</span></div>'+
  '<div class="row" style="gap:10px;flex-wrap:wrap">'+box('Efectivo inicial',shift.opening_cash)+box('Movimientos en efectivo',cashTotal)+box('Efectivo esperado',expected)+box('Otros medios (neto)',noncash)+'</div>'+

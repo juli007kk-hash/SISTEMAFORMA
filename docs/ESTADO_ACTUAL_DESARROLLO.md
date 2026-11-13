@@ -44,6 +44,21 @@ No contiene contraseñas ni credenciales.
 - **13/11: decisión de arquitectura** (núcleo único + interno + web comercial): [ARQUITECTURA_ECOSISTEMA_FORMA.md](ARQUITECTURA_ECOSISTEMA_FORMA.md).
   No cambia la prioridad: terminar el interno.
 
+## Plan maestro de finalización (13/11/2026, local, sin publicar)
+
+- **Interfaz V2:** escritorio operativo (`dashboard.js`) como Inicio; catálogo como «Nueva venta» (solo admin, vendedor, preventista);
+  menú lateral en computadora (≥1100 px), barra inferior desplazable en celular; Montserrat y negro #111111; indicadores reales por rol;
+  producción y reparto sin importes. Probada con datos simulados: **requiere revisión visual**.
+- **Migraciones nuevas:** `20261113130000` (cobros de preventistas fuera de la caja del local; la caja los informa aparte) y
+  `20261113140000` (cuentas nuevas de Auth nacen desactivadas; obligatorio para la web comercial).
+- **Pruebas locales (13/11, `13_pruebas_finales.ps1`):** privacidad de producción 20/20 · vendedor + caja 38/38 · **circuito de aceptación
+  54/54** · permisos por módulo 135 · datos propios 49 · entregas e integridad de preventistas aprobadas · preventista 26/26 ·
+  **ensayo de FORMA PRODUCCIÓN desde cero**: 33 migraciones, 21 políticas, 0 pedidos/clientes/pagos, y circuito 54/54 sobre esa base.
+  Queda una base local de ensayo `forma_prod_ensayo_<fecha>` (no se borra).
+- **Producción:** [FORMA_PRODUCCION_PROCEDIMIENTO.md](FORMA_PRODUCCION_PROCEDIMIENTO.md), scripts `11_exportar_datos_maestros.ps1` y
+  `12_construir_forma_produccion.ps1`, `config.js` por entorno en el build de Cloudflare.
+- Aceptación: [PRUEBAS_ACEPTACION.md](PRUEBAS_ACEPTACION.md). Web comercial: [CONTRATOS_WEB_COMERCIAL.md](CONTRATOS_WEB_COMERCIAL.md).
+
 ## Bloqueos para usar SISTEMA FORMA en el negocio (13/11/2026)
 
 Verificado el 13/11 (solo lectura): registro público de Supabase **deshabilitado** (`disable_signup=true`, sin usuarios anónimos);
@@ -58,7 +73,7 @@ falta confirmarla con las cuentas reales ([PRUEBA_E2E_ROLES.md](PRUEBA_E2E_ROLES
 | 3 | El código nuevo solo está en la vista previa; el sitio principal tiene la versión anterior (producción vería "Pago: $0", sin recuperación de contraseña) | Autorización | Decidir con qué dirección opera el negocio y publicar en la rama de producción |
 | 4 | El backend es FORMA PRUEBAS (plan Free, sin respaldos automáticos) | Decisión | Elegir proyecto definitivo y política de respaldo antes de cargar datos reales |
 | 5 | Correo integrado de Supabase con límite muy bajo por hora (recuperación de contraseñas) | Configuración | SMTP propio |
-| 6 | Decisiones comerciales mínimas: cobro por caja (hoy rechazado), anticipo en efectivo de preventistas que entra a la caja del local, tasas reales, rendiciones, tarifas de delivery | Comercial | Aprobación del responsable |
+| 6 | Decisiones comerciales mínimas: cobro por Delivery al entregar, tasas reales de preventistas, rendiciones, tarifas de delivery. (El efectivo de preventistas ya no entra a la caja del local: `20261113130000`, local) | Comercial | Aprobación del responsable |
 | 7 | Inventario y recetas reales sin cargar (1 insumo, 0 recetas) | Operativo | Cargar datos reales (no se inventan) |
 | 8 | Registro de migraciones remoto desalineado (`20261104140000` y `20261106130000` aplicadas sin registrar) | Técnico | Conciliar con autorización antes de usar la CLI |
 | 9 | Sin prueba en celular y tablet reales (preventista sin conexión) | Operativo | Probar en los dispositivos del negocio |
