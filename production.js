@@ -28,7 +28,10 @@ function render(){
  const recipeText=recipe?.already_applied?'Receta aplicada y descontada (sin nuevos descuentos).':
    recipe?.configured?'Consumo previsto al terminar: '+parts.map(x=>esc(x.name)+': '+Number(x.pending).toLocaleString('es-AR')+' '+esc(x.unit)+' pendientes / '+Number(x.stock).toLocaleString('es-AR')+' disponibles').join(' · '):
    'Sin receta configurada: la finalización no descuenta stock automáticamente.';
- return '<div class="box" data-production-job="'+esc(j.id)+'"><div class="row" style="align-items:flex-start;flex-wrap:wrap"><div><b>Pedido #'+esc(j.order_number)+' · '+esc(j.product_name)+'</b><div class="muted">'+esc(j.customer_name||'Sin cliente')+' · Cantidad '+esc(j.quantity)+' · Código '+esc(j.product_code||'—')+'</div><div class="muted">Pedido '+esc(j.order_status)+(j.urgent?' · URGENTE':'')+'</div></div><span class="orderStatus">'+esc(states[j.status]||j.status)+'</span></div>'+
+ const conf=window.formaConfText?window.formaConfText(j.configuration):'';
+ return '<div class="box" data-production-job="'+esc(j.id)+'"><div class="row" style="align-items:flex-start;flex-wrap:wrap"><div><b>Pedido #'+esc(j.order_number)+' · '+esc(j.product_name)+'</b><div class="muted">'+esc(j.customer_name||'Sin cliente')+' · Cantidad '+esc(j.quantity)+' · Código '+esc(j.product_code||'—')+'</div>'+
+ (conf?'<div><b>'+esc(conf)+'</b></div>':'')+(j.item_notes?'<div class="notice" style="margin:6px 0">'+esc(j.item_notes)+'</div>':'')+(j.order_notes?'<div class="muted">Pedido: '+esc(j.order_notes)+'</div>':'')+
+ '<div class="muted">Pedido '+esc(j.order_status)+(j.urgent?' · URGENTE':'')+'</div></div><div style="text-align:right"><span class="orderStatus">'+esc(states[j.status]||j.status)+'</span><div><button class="btn w" data-prod-print="'+esc(j.order_id)+'" style="margin-top:6px">Imprimir orden</button></div></div></div>'+
  '<div class="'+(insufficient?'err':'notice')+'" style="margin:10px 0">'+recipeText+(insufficient?' · STOCK INSUFICIENTE PARA FINALIZAR':'')+'</div>'+
  (late?'<div class="notice">Plazo de producción vencido.</div>':'')+
  '<div class="two"><div class="field"><label>Estado del trabajo</label><select data-prod-status>'+statusOptions+'</select></div><div class="field"><label>Responsable</label><select data-prod-assignee>'+staffOptions+'</select></div></div>'+
@@ -44,6 +47,10 @@ function render(){
  '<div class="muted" style="margin:12px 0">Los cambios quedan registrados en el historial del pedido. Al completar todos sus trabajos, el pedido pasa a «Listo».</div>';
  $p('productionRefresh').onclick=refresh;
  root.querySelectorAll('[data-prod-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.prodFilter;render()});
+ // Orden de producción impresa con los datos del tablero (sin importes), agrupando los trabajos del mismo pedido.
+ root.querySelectorAll('[data-prod-print]').forEach(b=>b.onclick=()=>{const js=jobs.filter(x=>x.order_id===b.dataset.prodPrint),f=js[0];if(!f||!window.formaPrintWorkOrder)return;
+  window.formaPrintWorkOrder({order_number:f.order_number,created_at:f.created_at,urgent:f.urgent,notes:f.order_notes,delivery_type:f.delivery_type,customers:{full_name:f.customer_name}},
+   js.map(x=>({product_name:x.product_name,product_code:x.product_code,quantity:x.quantity,configuration:x.configuration,notes:x.item_notes})))});
  root.querySelectorAll('[data-material-consume]').forEach(b=>b.onclick=async()=>{
   if(busy)return;
   const c=b.closest('[data-production-job]'),jobId=b.dataset.materialConsume;

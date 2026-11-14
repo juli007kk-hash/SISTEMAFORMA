@@ -76,6 +76,21 @@ h1,h2,h3{letter-spacing:-.01em}
  .quick{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-4px;padding:0 4px 4px}.quick::-webkit-scrollbar{display:none}.quick .btn{flex:0 0 auto}
  .dashKpi b{font-size:19px}.dashCard{padding:13px}
 }
+/* Bandeja de presupuestos */
+.quoteTag{display:inline-block;margin-top:4px;padding:4px 8px;border-radius:999px;background:#f2f2f2;font-size:11px;font-weight:700;text-transform:uppercase}
+.quoteTag.warn{background:#fff3b0}.quoteTag.bad{background:#ffd6ea;color:#a3005c}.quoteTag.muted{color:#777}
+.quotePay{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.quotePay input{flex:1 1 180px;min-width:0}.quotePay select{flex:0 1 170px}
+.quoteValidity{display:inline-flex;align-items:center;gap:6px;font-size:13px}.quoteValidity input{width:70px}
+/* Operación de mostrador */
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.three>*{min-width:0}.printCalc input{width:100%;min-width:0}
+.codeBar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.codeBar input{flex:1 1 220px;min-width:0;font-size:16px;padding:12px;border-radius:12px;border:2px solid #111}.codeBar select{flex:0 0 auto}
+.opToast{margin:10px 0;padding:10px 12px;border-radius:12px;font-weight:600;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.opToast.ok{background:#e9f9ef}.opToast.warn{background:#fff3b0}
+.draftRow{border-top:1px solid #eee;padding:8px 0;flex-wrap:wrap;gap:6px}
+.custRow{display:block;width:100%;text-align:left;border:1px solid #eee;background:#fff;border-radius:10px;padding:8px;margin:4px 0;cursor:pointer}
+.custChip{display:flex;justify-content:space-between;gap:8px;align-items:center;background:#fdf0f7;border-radius:12px;padding:8px 10px;margin:6px 0;flex-wrap:wrap}
+.histRow{border-top:1px solid #eee;padding:6px 0}#custMore{margin:6px 0 10px}#custMore summary{cursor:pointer;padding:6px 0}
+#payAllBtn{margin-top:6px;width:100%}.printCalc .muted{margin-top:4px}
+@media(max-width:600px){.three{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -84,6 +99,7 @@ h1,h2,h3{letter-spacing:-.01em}
  <div class="top"><div class="brand"><img src="logo.png" alt="FORMA"><div><b>SOMOS FORMA</b><div class="muted" id="brandSub">Sistema comercial</div></div></div><div class="topActions"><span id="networkStatus" class="status">Conectando…</span><span id="roleBadge" class="role">—</span><button class="btn w" id="syncBtn">Sincronizar</button><button class="btn w" id="logoutBtn">Salir</button></div></div>
  <section id="dashSection" class="hide"></section>
  <section id="homeSection" class="hide"><div class="hero"><h1>Nueva venta</h1><div>Elegí productos, configuralos y generá el presupuesto o el pedido.</div><div class="search"><input id="searchInput" placeholder="Buscar impresiones, stickers, ploteos..."></div></div><div id="chips" class="chips"></div><div class="row" style="margin:12px 0"><h2 id="sectionTitle">Más vendidos</h2><span class="muted" id="countText"></span></div><div id="grid" class="grid"></div></section>
+ <section id="quotesSection" class="hide"></section>
  <section id="ordersSection" class="hide"><div class="row"><h2>Pedidos</h2><button class="btn w" id="refreshOrdersBtn">Actualizar</button></div><div class="tabs" id="orderFilters"></div><div id="ordersList" class="orders"></div></section>
  <section id="adminSection" class="hide"><div class="row"><h2>Administración</h2><span class="muted">Solo ADMIN</span></div><div class="tabs"><button class="tab on" data-admin-tab="prices">Precios</button><button class="tab" data-admin-tab="users">Usuarios</button><button class="tab" data-admin-tab="inventory">Inventario y stock</button><button class="tab" data-admin-tab="recipes">Recetas de insumos</button><button class="tab" data-admin-tab="reports">Informes</button></div><div id="adminPrices"></div><div id="adminUsers" class="hide"></div><div id="adminInventory" class="hide"></div><div id="adminRecipes" class="hide"></div><div id="adminReports" class="hide"></div></section>
   <section id="cashSection" class="hide"></section>
@@ -91,20 +107,22 @@ h1,h2,h3{letter-spacing:-.01em}
  <section id="deliverySection" class="hide"></section>
  <section id="repsSection" class="hide"></section>
 </div>
-<div id="nav" class="nav hide"><div class="navBrand"><img src="logo.png" alt=""><b>SOMOS FORMA</b></div><button id="dashBtn" class="on">Inicio</button><button id="homeBtn">Nueva venta</button><button id="ordersBtn">Pedidos</button><button id="adminBtn">Admin</button><button id="cashBtn" class="hide">Caja</button><button id="productionBtn" class="hide">Producción</button><button id="deliveryBtn" class="hide">Entregas</button><button id="repsBtn" class="hide">Preventistas</button><button id="cartBtn" class="cart">Pedido · <span id="cartTotal">$0</span></button></div>
+<div id="nav" class="nav hide"><div class="navBrand"><img src="logo.png" alt=""><b>SOMOS FORMA</b></div><button id="dashBtn" class="on">Inicio</button><button id="homeBtn">Nueva venta</button><button id="quotesBtn" class="hide">Presupuestos</button><button id="ordersBtn">Pedidos</button><button id="adminBtn">Admin</button><button id="cashBtn" class="hide">Caja</button><button id="productionBtn" class="hide">Producción</button><button id="deliveryBtn" class="hide">Entregas</button><button id="repsBtn" class="hide">Preventistas</button><button id="cartBtn" class="cart">Pedido · <span id="cartTotal">$0</span></button></div>
 
 <div id="productOverlay" class="ov"><div class="modal"><div class="mh"><h2 id="productName">Configurar</h2><button class="x" data-close="productOverlay">×</button></div><div id="productBody"></div><div class="sum row"><span id="productCode">—</span><b id="productTotal">$0</b></div><button class="btn" style="width:100%;margin-top:10px" id="addBtn">Agregar al pedido</button><div id="productMsg"></div></div></div>
 <div id="cartOverlay" class="ov"><div class="modal"><div class="mh"><h2>Pedido</h2><button class="x" data-close="cartOverlay">×</button></div><div id="cartItems"></div><div class="two"><div class="field"><label>Cliente *</label><input id="customerName"></div><div class="field"><label>Teléfono</label><input id="customerPhone"></div></div><div class="two"><div class="field"><label>Instagram</label><input id="customerInstagram"></div><div class="field"><label>Email</label><input id="customerEmail"></div></div><div class="field"><label>Dirección</label><input id="customerAddress"></div><div class="two"><div class="field"><label>Entrega</label><select id="deliverySelect"></select></div><div class="field"><label>Medio de pago</label><select id="paymentSelect"></select></div></div><div class="field"><label><input type="checkbox" id="installmentsCheck"> Cuotas (+12%)</label></div><div class="field"><label><input type="checkbox" id="urgentCheck"> Pedido urgente</label><div class="muted">La urgencia queda sujeta a disponibilidad de producción y confirmación de SOMOS FORMA.</div></div><div class="two"><div class="field"><label>Pagado / anticipo</label><input type="number" id="paidAmount" value="0" min="0"></div><div class="field"><label>Estado</label><select id="newOrderStatus"><option value="presupuesto">Presupuesto</option><option value="confirmado">Confirmado</option></select></div></div><div class="field"><label>Observaciones</label><textarea id="notes" rows="3"></textarea></div><div class="sum"><div class="row"><span>Subtotal</span><b id="subtotal">$0</b></div><div class="row"><span>Entrega</span><b id="deliveryValue">$0</b></div><div class="row"><span>Recargo</span><b id="surcharge">$0</b></div><hr><div class="row"><span>Total</span><b id="grandTotal">$0</b></div><div class="row"><span>Pago requerido para producir</span><b id="deposit">$0</b></div></div><div id="quoteWarning" class="notice hide">Incluye productos a cotizar. El total es parcial.</div><button class="btn y" style="width:100%;margin-top:10px" id="createOrderBtn">Crear pedido</button><div id="checkoutMsg"></div></div></div>
 <div id="orderOverlay" class="ov"><div class="modal"><div class="mh"><h2 id="detailTitle">Pedido</h2><button class="x" data-close="orderOverlay">×</button></div><div id="orderDetail"></div></div></div>
 <script src="config.js"></script>
-<script src="app.js?v=20261113-v2-2"></script>
-<script src="dashboard.js?v=20261113-v2-2"></script>
+<script src="app.js?v=20261114-op-1"></script>
+<script src="dashboard.js?v=20261114-q-1"></script>
+<script src="quotes.js?v=20261114-q-1"></script>
+<script src="operacion.js?v=20261114-op-1"></script>
 <script src="inventory.js?v=20261104-piloto-1"></script>
 <script src="delivery-guard.js?v=20261104-piloto-1"></script>
 <script src="cash.js?v=20261104-piloto-1"></script>
-<script src="production.js?v=20261113-v2-2"></script>
+<script src="production.js?v=20261114-op-1"></script>
 <script src="recipes.js?v=20261104-piloto-1"></script>
 <script src="delivery.js?v=20261104-piloto-1"></script>
 <script src="representatives.js?v=20261104-piloto-1"></script>
-<script src="reports.js?v=20261104-piloto-1"></script>
+<script src="reports.js?v=20261114-q-1"></script>
 </body></html>

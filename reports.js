@@ -22,7 +22,8 @@ function render(){
  '<button class="btn y" id="reportRun" '+(busy?'disabled':'')+'>Consultar período</button><span class="muted" style="margin-left:10px">'+(d.meta?'Período: '+esc(d.meta.from)+' al '+esc(d.meta.to)+' · hora local de La Rioja':'')+'</span><div id="reportMessage" role="status" aria-live="polite"></div></div>'+
  (data?'<div class="kpiGrid">'+
  card('Pedidos activos',qty(s.orders_active),'Cancelados: '+qty(s.orders_cancelled))+
- card('Venta total',cash(s.gross_total),'Pedidos creados en el período')+
+ card('Venta total',cash(s.gross_total),'Pedidos creados en el período (sin presupuestos sin cobro)')+
+ (d.quotes?card('Presupuestos sin cobro',qty(d.quotes.open),cash(d.quotes.open_amount)+' cotizados · '+qty(d.quotes.archived)+' archivados'):'')+
  card('Cobrado en el período',cash(p.collected),qty(p.count)+' pagos registrados')+
  card('Saldo pendiente',cash(s.balance_due),'En los pedidos creados en el período')+
  card('Ticket promedio',cash(s.average_ticket),'Sin pedidos cancelados')+

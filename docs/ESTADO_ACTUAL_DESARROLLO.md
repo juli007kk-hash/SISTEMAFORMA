@@ -3,6 +3,18 @@
 **Último avance:** 04/11/2026. **Rama de referencia:** `desarrollo/sprint-02-consolidacion`.
 No contiene contraseñas ni credenciales.
 
+## Flujo operativo V1.0 de mostrador (13–14/11/2026, LOCAL, sin publicar)
+
+- Piloto publicado: `piloto-20261106` = `7665955` (V2 + Producción para ventas). Lo siguiente está solo en commits locales.
+- Presupuestos de WhatsApp (`20261114120000`, `quotes.js`) y operación de mostrador (`20261114130000`, `operacion.js`):
+  venta rápida por código/escáner, cotizador de imprenta, clientes recurrentes, tickets 58/80 mm, borradores, códigos
+  existentes, unidad de cobro y tipo operativo. Detalle: [PRESUPUESTOS_WHATSAPP.md](PRESUPUESTOS_WHATSAPP.md) y
+  [OPERACION_MOSTRADOR_V1.md](OPERACION_MOSTRADOR_V1.md).
+- **FORMA PRUEBAS:** las migraciones `20261113120000/130000/140000` se aplicaron el 13/11 con verificación de huellas; la
+  verificación de solo lectura posterior (`15_verificar_migraciones_20261113.ps1`) falló por contraseña y está pendiente
+  de repetir. `20261114120000` y `20261114130000` **no están aplicadas**; el código nuevo las necesita antes de publicarse.
+- Pruebas locales: `C:\FORMA\operacion\16_pruebas_presupuestos.ps1`.
+
 ## Git (06/11/2026)
 
 - **Esta carpeta NO es un repositorio Git:** es la copia de trabajo descargada. No se usa para Git.

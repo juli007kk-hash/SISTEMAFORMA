@@ -16,7 +16,8 @@ function can(){const r=role();return{
  cash:['admin','cashier'].includes(r)||!!profile?.cash_access,
  production:['admin','seller','production'].includes(r),
  delivery:['admin','seller','delivery'].includes(r),
- reps:['admin','representative'].includes(r)}}
+ reps:['admin','representative'].includes(r),
+ quotes:['admin','seller'].includes(r)}}
 function errMsg(e){let m=String(e?.message||e);try{m=JSON.parse(m).message||m}catch{}return isNetworkFailure(e)?'Sin conexión: no se pudo actualizar.':m}
 function card(id,title){return '<div class="dashCard" id="'+id+'"><div class="dashCardHead"><h3>'+esc(title)+'</h3></div><div class="dashBody"><div class="skel"></div><div class="skel short"></div></div></div>'}
 function fill(id,html){const c=document.getElementById(id);if(c)c.querySelector('.dashBody').innerHTML=html}
@@ -25,6 +26,7 @@ function kpi(label,value,go,tone){return '<button class="dashKpi'+(tone?' '+tone
 function quick(c){
  const q=[];
  if(c.sell)q.push(['home','Nueva venta','y']);
+ if(c.quotes)q.push(['quotes','Presupuestos','']);
  if(c.orders)q.push(['orders','Pedidos','']);
  if(c.cash)q.push(['cash','Caja','']);
  if(c.production)q.push(['production','Producción','']);
@@ -35,12 +37,16 @@ function quick(c){
 }
 function today(d){const x=new Date(d),n=new Date();return x.getFullYear()===n.getFullYear()&&x.getMonth()===n.getMonth()&&x.getDate()===n.getDate()}
 async function loadOrdersCard(){
- const a=await req('/rest/v1/orders?select=id,order_number,status,total,balance_due,created_at,customers(full_name)&status=neq.cancelado&order=created_at.desc&limit=300');
+ const a=await req('/rest/v1/orders?select=id,order_number,status,total,paid_amount,balance_due,created_at,quote_archived_at,customers(full_name)&status=neq.cancelado&order=created_at.desc&limit=300');
  const by=s=>a.filter(o=>s.includes(o.status)).length;
- const due=a.filter(o=>o.status!=='presupuesto').reduce((t,o)=>t+Number(o.balance_due||0),0);
- const sold=a.filter(o=>today(o.created_at)&&o.status!=='presupuesto').reduce((t,o)=>t+Number(o.total||0),0);
+ // Un presupuesto sin cobro no es venta ni saldo a cobrar; los archivados no cuentan como abiertos.
+ const quote=o=>['presupuesto','esperando_confirmacion'].includes(o.status);
+ const sale=o=>!quote(o)||Number(o.paid_amount||0)>0;
+ const due=a.filter(sale).reduce((t,o)=>t+Number(o.balance_due||0),0);
+ const sold=a.filter(o=>today(o.created_at)&&sale(o)).reduce((t,o)=>t+Number(o.total||0),0);
+ const openQuotes=a.filter(o=>quote(o)&&!o.quote_archived_at).length;
  fill('dashOrders','<div class="dashKpis">'+
-  kpi('Presupuestos abiertos',by(['presupuesto','esperando_confirmacion']),'orders')+
+  kpi('Presupuestos abiertos',openQuotes,can().quotes?'quotes':'orders')+
   kpi('Para producir',by(['confirmado','en_produccion']),'orders')+
   kpi('Listos o en reparto',by(['listo','enviado']),'orders','ok')+
   kpi('Saldo a cobrar',pesos(due),'orders',due>0?'warn':'')+

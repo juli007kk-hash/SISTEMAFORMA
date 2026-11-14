@@ -8,7 +8,7 @@ await mkdir(out, { recursive: true });
 const rootFiles = new Set([
   'index.html', 'cliente.html', 'app.js', 'config.js', 'inventory.js',
   'delivery-guard.js', 'cash.js', 'production.js', 'recipes.js', 'reports.js', 'delivery.js', 'representatives.js',
-  'cliente.js', 'dashboard.js', 'manifest.json', 'sw.js', 'logo.png', 'favicon.ico'
+  'cliente.js', 'dashboard.js', 'quotes.js', 'operacion.js', 'manifest.json', 'sw.js', 'logo.png', 'favicon.ico'
 ]);
 const imageExt = new Set(['.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif', '.ico', '.avif']);
 const allowedAssetExt = new Set([...imageExt, '.css', '.woff', '.woff2']);
