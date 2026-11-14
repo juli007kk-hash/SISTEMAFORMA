@@ -3,9 +3,13 @@
 **Último avance:** 04/11/2026. **Rama de referencia:** `desarrollo/sprint-02-consolidacion`.
 No contiene contraseñas ni credenciales.
 
-## Flujo operativo V1.0 de mostrador (13–14/11/2026, LOCAL, sin publicar)
+## Flujo operativo V1.0 de mostrador (publicado en la vista previa el 14/11/2026)
 
-- Piloto publicado: `piloto-20261106` = `7665955` (V2 + Producción para ventas). Lo siguiente está solo en commits locales.
+- **14/11, autorizado:** respaldo `forma_pruebas_20261114.dump` (360.198 bytes, huella OK) restaurado en
+  `forma_restore_20261114` sin errores; `20261114120000` y `20261114130000` aplicadas en FORMA PRUEBAS con
+  `17_aplicar_mostrador_v1.ps1` (controles previos y posteriores OK, sin cambios en datos: 6 pedidos, 7 pagos, 6 clientes);
+  push sin forzar: `piloto-20261106` = `2755cc5`; vista previa con caché v9 y archivos idénticos. Sitio principal sin cambios
+  y compatible; anon recibe 401 en todo lo nuevo. Revisión con PRUEBA E2E Ventas sin crear datos: sin fallas de red.
 - Presupuestos de WhatsApp (`20261114120000`, `quotes.js`) y operación de mostrador (`20261114130000`, `operacion.js`):
   venta rápida por código/escáner, cotizador de imprenta, clientes recurrentes, tickets 58/80 mm, borradores, códigos
   existentes, unidad de cobro y tipo operativo. Detalle: [PRESUPUESTOS_WHATSAPP.md](PRESUPUESTOS_WHATSAPP.md) y
