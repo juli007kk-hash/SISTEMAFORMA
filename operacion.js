@@ -5,7 +5,7 @@
 const $o=id=>document.getElementById(id);
 const fecha=s=>new Date(s||Date.now()).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
 const KEYLABEL={faz:'Faz',color:'Color',tamano:'Tamaño',tipo:'Tipo',formato:'Formato',gramaje:'Gramaje',distancia:'Distancia',cantidad:'Unidades',hojas:'Hojas',
- archivos:'Archivos',paginas_por_archivo:'Páginas por archivo',juegos:'Juegos',caras:'Caras',hojas_fisicas:'Hojas físicas'};
+ archivos:'Archivos',paginas_por_archivo:'Páginas por archivo',juegos:'Juegos',caras:'Caras',hojas_fisicas:'Hojas físicas',documento_continuo:'Documento continuo',stickers_por_plancha:'Stickers por plancha'};
 function confText(c){return Object.entries(c||{}).filter(([,v])=>v!==null&&v!==''&&v!==undefined).map(([k,v])=>(KEYLABEL[k]||k)+': '+v).join(' · ')}
 window.formaConfText=confText;
 function errText(e){let m=String(e?.message||e);try{m=JSON.parse(m).message||m}catch{}return isNetworkFailure(e)?'Sin conexión.':m.replace(/^[A-Z_]+:\s*/,'')}
@@ -82,7 +82,7 @@ async function showHistory(c){const h=$o('custHist');h.innerHTML='<div class="mu
 function repeat(o){let added=0;const skipped=[];
  (o.items||[]).forEach(it=>{const p=prods.find(x=>x.id===it.product_id);if(!p){skipped.push(it.product_name);return}
   const keys=new Set(vars.filter(v=>v.product_id===p.id).flatMap(v=>Object.keys(v.attributes||{})));const a={};Object.entries(it.configuration||{}).forEach(([k,v])=>{if(keys.has(k)&&k!=='tramo')a[k]=v});
-  const extra={};['archivos','paginas_por_archivo','juegos','caras','hojas_fisicas'].forEach(k=>{if(it.configuration?.[k]!=null)extra[k]=it.configuration[k]});
+  const extra={};['archivos','paginas_por_archivo','juegos','caras','hojas_fisicas','documento_continuo','stickers_por_plancha'].forEach(k=>{if(it.configuration?.[k]!=null)extra[k]=it.configuration[k]});
   const q=Number(it.quantity)||1,s=priceLine(p,a,q);cart.push(cartLine(p,s,{...a,...extra},q,it.notes||null));added++});
  STORE.set('forma_cart',cart);renderCart();
  msg($('checkoutMsg'),added+' producto(s) agregados con los precios vigentes.'+(skipped.length?' No disponibles: '+skipped.join(', ')+'.':''),skipped.length?'notice':'okmsg')}

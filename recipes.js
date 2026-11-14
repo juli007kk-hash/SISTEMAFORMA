@@ -23,7 +23,7 @@ function render(){
  '<div class="two"><div class="field"><label>Insumo</label><select id="recipeItem">'+itemOptions+'</select></div><div class="field"><label>Consumo por unidad (en la unidad del insumo)</label><input id="recipeQty" type="number" min="0.001" step="0.001" placeholder="Ej. 0,002 resmas por impresión"></div></div>'+
  '<div class="row" style="flex-wrap:wrap"><button class="btn y" id="recipeSave">Guardar insumo de receta</button><button class="btn w" id="recipeReload">Actualizar</button></div><div id="recipeMessage" role="status" aria-live="polite"></div></div>'+
  '<div class="box"><h3>Insumos configurados · '+esc(p?.name||'')+'</h3><div class="muted">'+(selectedVariant?'Receta específica de la variante seleccionada':'Receta general del producto')+'</div>'+
- (current.length?current.map(r=>{const m=ms.find(x=>x.id===r.item_id);return '<div class="adminRow"><div class="row"><div><b>'+esc(m?.name||'Insumo archivado')+'</b><div class="muted">'+fmt(r.quantity_per_unit)+' '+esc(m?.unit||'unidades')+' por unidad · Stock '+fmt(m?.stock||0)+'</div></div><button class="btn bad" data-recipe-remove="'+esc(r.item_id)+'">Quitar</button></div></div>'}).join(''):'<div class="muted">Todavía no se configuraron insumos en esta receta.</div>')+
+ (current.length?current.map(r=>{const m=ms.find(x=>x.id===r.item_id);return '<div class="adminRow"><div class="row"><div><b>'+esc(m?.name||'Insumo archivado')+'</b><div class="muted">'+fmt(r.quantity_per_unit)+' '+esc(m?.unit||'unidades')+' por '+(r.basis==='hoja_fisica'?'hoja física':'unidad vendida')+' · Stock '+fmt(m?.stock||0)+'</div></div><div class="actions"><select data-recipe-basis="'+esc(r.id)+'" title="Base de consumo"><option value="unidad" '+(r.basis!=='hoja_fisica'?'selected':'')+'>Por unidad vendida</option><option value="hoja_fisica" '+(r.basis==='hoja_fisica'?'selected':'')+'>Por hoja física (impresiones)</option></select><button class="btn bad" data-recipe-remove="'+esc(r.item_id)+'">Quitar</button></div></div></div>'}).join(''):'<div class="muted">Todavía no se configuraron insumos en esta receta.</div>')+
  (!selectedVariant&&specific.length?'<div class="muted">Hay '+new Set(specific.map(r=>r.variant_id)).size+' variante(s) con receta propia.</div>':'')+'</div>';
  el('recipeProduct').onchange=e=>{selectedProduct=e.target.value;selectedVariant='';render()};
  el('recipeVariant').onchange=e=>{selectedVariant=e.target.value;render()};
@@ -36,6 +36,12 @@ function render(){
   try{await rpc('forma_recipe_save',{p_product_id:selectedProduct,p_variant_id:selectedVariant||null,p_item_id:item,p_quantity_per_unit:qty});await refresh();notice('Receta guardada. Solo afectará trabajos que se finalicen después de esta configuración.');}
   catch(e){notice(e.message,true);}finally{busy=false;}
  };
+ // Impresiones: se cobran por cara, pero el papel se consume por hoja física (dato guardado en cada renglón).
+ root.querySelectorAll('[data-recipe-basis]').forEach(s=>s.onchange=async()=>{
+  if(busy)return;busy=true;
+  try{await rpc('forma_recipe_set_basis',{p_recipe_id:s.dataset.recipeBasis,p_basis:s.value});await refresh();notice('Base de consumo guardada. Solo afecta trabajos que se finalicen después.');}
+  catch(e){notice(e.message,true)}finally{busy=false}
+ });
  root.querySelectorAll('[data-recipe-remove]').forEach(b=>b.onclick=async()=>{
   if(busy||!confirm('¿Quitar este insumo de la receta? No modifica consumos ya registrados.'))return;
   busy=true;

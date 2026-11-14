@@ -136,6 +136,41 @@ begin
     and job->>'order_notes'='PRUEBA E2E observación general' and job->>'delivery_type'='retiro', left(job::text,300));
   perform pg_temp.chk('B','Producción sigue sin ver importes', job->>'paid_amount' is null and job->>'deposit_required' is null and (job->>'payment_ok')::boolean, left(job::text,200));
 
+  -- Reglas confirmadas: impresiones por cara; papel por hoja física.
+  perform pg_temp.chk('R','Impresiones A4/A5/oficio quedan «por cara» (si existen en esta base)', not exists(select 1 from public.products where slug in ('impresiones-a4','impresiones-a5','impresiones-oficio') and coalesce(metadata->>'print_unit','')<>'cara'));
+  insert into public.forma_inventory_items(code,name,unit) values('PRUEBA-PAPEL','Papel ficticio A4','hojas') returning id into cid;
+  insert into public.forma_stock_movements(item_id,quantity_delta,reason) values(cid,1000,'ajuste');
+  r:=pg_temp.como('authenticated',adm,format('select public.forma_recipe_save(%L::uuid,null,%L::uuid,1)',pimp,cid));
+  perform pg_temp.chk('R','Receta: 1 hoja de papel por unidad', pg_temp.si(r), r::text);
+  r:=pg_temp.como('authenticated',ven,format('select public.forma_recipe_set_basis(%L::uuid,%L)',(r->'r'->>'id'),'hoja_fisica'));
+  perform pg_temp.chk('R','La vendedora no cambia la base de consumo', pg_temp.no(r), r::text);
+  r:=pg_temp.como('authenticated',adm,format('select public.forma_recipe_set_basis(%L::uuid,%L)',(select id from public.forma_material_recipes where product_id=pimp and item_id=cid),'hoja_fisica'));
+  perform pg_temp.chk('R','Admin define consumo por hoja física', pg_temp.si(r), r::text);
+  r:=pg_temp.como('authenticated',prd,'select public.forma_recipe_job_preview()');
+  perform pg_temp.chk('R','Vista previa: 120 caras cobradas requieren 60 hojas de papel', exists(select 1 from jsonb_array_elements(r->'r') x, jsonb_array_elements(x->'materials') m
+    where (x->>'job_id')::uuid=(job->>'id')::uuid and (m->>'required')::numeric=60), left(r::text,300));
+  perform pg_temp.como('authenticated',prd,format('select public.forma_production_update(%L::uuid,%L)',job->>'id','in_progress'));
+  r:=pg_temp.como('authenticated',prd,format('select public.forma_production_update(%L::uuid,%L)',job->>'id','completed'));
+  perform pg_temp.chk('R','Al terminar se descuentan 60 hojas (no 120)', pg_temp.si(r) and (select sum(quantity_delta) from public.forma_stock_movements where item_id=cid)=940, r::text);
+  -- Historial de precios y tramos sin superposición.
+  r:=pg_temp.como('authenticated',adm,format('with x as (update public.product_variants set price=55 where id=%L returning 1) select to_jsonb(count(*)) from x',v1));
+  perform pg_temp.chk('P2','Cambio de precio queda en el historial (50 → 55, con autor)', pg_temp.si(r) and exists(select 1 from public.forma_price_history where variant_id=v1 and old_price=50 and new_price=55 and changed_by=adm), r::text);
+  update public.products set base_price=550 where id=p1;
+  perform pg_temp.chk('P2','Cambio de precio base de un producto también queda en el historial (500 → 550)', exists(select 1 from public.forma_price_history where product_id=p1 and variant_id is null and old_price=500 and new_price=550));
+  update public.products set base_price=500 where id=p1;
+  r:=pg_temp.como('authenticated',ven,'select to_jsonb(count(*)) from public.forma_price_history');
+  perform pg_temp.chk('P2','La vendedora no lee el historial de precios', pg_temp.no(r) or (r->>'r')::int=0, r::text);
+  insert into public.product_variants(product_id,code,name,attributes,min_qty,max_qty,price) values(pimp,'PRUEBA-T1','Tramo 1 a 10','{"faz":"simple","color":"B/N","tramo":"1 a 10"}',1,10,100);
+  insert into public.product_variants(product_id,code,name,attributes,min_qty,max_qty,price) values(pimp,'PRUEBA-T2','Tramo 11 o más','{"faz":"simple","color":"B/N","tramo":"11+"}',11,null,80);
+  begin insert into public.product_variants(product_id,code,name,attributes,min_qty,max_qty,price) values(pimp,'PRUEBA-T3','Tramo pisado','{"faz":"simple","color":"B/N"}',5,20,90);
+    perform pg_temp.chk('P2','Tramo superpuesto: rechazado',false);
+  exception when others then perform pg_temp.chk('P2','Tramo superpuesto: rechazado', SQLERRM like 'TRAMO_SUPERPUESTO%', SQLERRM); end;
+  begin insert into public.product_variants(product_id,code,name,attributes,min_qty,max_qty,price) values(pimp,'PRUEBA-T4','Color 1 a 10','{"faz":"simple","color":"Color"}',1,10,200);
+    perform pg_temp.chk('P2','Mismo intervalo con otras características (color): permitido',true);
+  exception when others then perform pg_temp.chk('P2','Mismo intervalo con otras características (color): permitido',false,SQLERRM); end;
+  begin update public.product_variants set min_qty=8 where code='PRUEBA-T2';
+    perform pg_temp.chk('P2','Editar un tramo para que se pise: rechazado',false);
+  exception when others then perform pg_temp.chk('P2','Editar un tramo para que se pise: rechazado', SQLERRM like 'TRAMO_SUPERPUESTO%', SQLERRM); end;
   -- Uso intensivo: 40 ventas seguidas de 10 clientes frecuentes, con 5 reintentos de red.
   select count(*) into c0 from public.customers;
   for k in 1..40 loop

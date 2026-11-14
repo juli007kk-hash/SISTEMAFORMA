@@ -81,14 +81,32 @@ por producto necesita costo por receta (insumos × cantidad) — disponible cuan
 **Altas desde administración:** hoy Administración edita precios, insumos, recetas, códigos y tipo operativo; **crear categorías,
 productos y variantes nuevos requiere un editor de catálogo** (pendiente; hoy se hace con SQL controlado).
 
+## Reglas comerciales confirmadas (14/11/2026)
+
+| Rubro | Unidad de cobro | En el sistema |
+|---|---|---|
+| Librería | Unidad física (código de barras, precio, costo, stock) | Precio fijo + código. Pendiente: descuento directo de stock al vender |
+| Impresiones | **Por cara impresa**; tarifas por faz, color y tramo | `print_unit=cara` en A4/A5/oficio (migración). Hojas físicas = consumo de papel |
+| Fotografías | Por foto o por plancha según producto | Variantes por tamaño y tramo; promociones por plancha |
+| Stickers | Por plancha (tamaño y material) | Stickers por plancha = dato de producción, no se cobra |
+| Ploteos | Medidas estándar; variable por metro | Estándar listo; tarifa por metro sin configurar |
+| Plastificados · Encuadernados | Por unidad (tamaño · hojas) | Listos |
+| Sublimación | Por unidad personalizada | Estructura lista; faltan productos y precios |
+| Vinilos y cartelería | Por superficie o trabajo | Hoy «a cotizar»; falta configurador por medidas |
+
+Doble faz: archivos separados redondean cada uno; «documento continuo» redondea el total (60 páginas → 60 caras, 30 hojas).
+Motor: una sola fuente de precios (variantes), validación en el servidor, tramos **sin superposición** (la base lo impide),
+**historial de cambios de precios** (`forma_price_history`), recetas que consumen **por unidad vendida o por hoja física**
+y cotización asistida cuando no hay precio.
+
 ## Información comercial que falta (no se inventó)
 
-1. Unidad de cobro de impresiones A4, A5, oficio, fotocopias y papeles especiales: ¿por cara impresa o por hoja física?
-   (los precios de doble faz son menores que los de simple: sugiere «por cara», pero lo debe confirmar SOMOS FORMA).
+1. Fotocopias y papeles especiales: confirmar si también se cobran por cara (quedaron «sin definir»).
 2. Fotocopias A4 de 2 a 9 copias: no hay tramo oficial (existe «1 copia» y «+10»).
-3. Encuadernado de más de 400 hojas y oficio: sin precio.
-4. Códigos de barras existentes: hay que cargarlos (Admin → Códigos, uno por uno o importando una lista).
-5. Sublimación, vinilos y cartelería: productos, precios, insumos y costos.
+3. Encuadernado de más de 400 hojas y oficio: sin precio. Ploteo variable: tarifa por metro.
+4. Códigos de barras existentes y costos de librería: hay que cargarlos.
+5. Recetas de papel por hoja física para impresiones.
+6. Sublimación, vinilos y cartelería: productos, precios, insumos y costos.
 
 ## Pruebas
 
