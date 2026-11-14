@@ -10,9 +10,12 @@ No contiene contraseñas ni credenciales.
   venta rápida por código/escáner, cotizador de imprenta, clientes recurrentes, tickets 58/80 mm, borradores, códigos
   existentes, unidad de cobro y tipo operativo. Detalle: [PRESUPUESTOS_WHATSAPP.md](PRESUPUESTOS_WHATSAPP.md) y
   [OPERACION_MOSTRADOR_V1.md](OPERACION_MOSTRADOR_V1.md).
-- **FORMA PRUEBAS:** las migraciones `20261113120000/130000/140000` se aplicaron el 13/11 con verificación de huellas; la
-  verificación de solo lectura posterior (`15_verificar_migraciones_20261113.ps1`) falló por contraseña y está pendiente
-  de repetir. `20261114120000` y `20261114130000` **no están aplicadas**; el código nuevo las necesita antes de publicarse.
+- **FORMA PRUEBAS (verificado en solo lectura el 14/11):** `20261113120000`, `20261113130000` y `20261113140000`
+  **aplicadas** (17 controles OK: tabla de permisos con RLS, 3 funciones nuevas, 4 funciones de caja con el control nuevo,
+  anon sin acceso, cobros de preventistas fuera de caja, cuentas nuevas inactivas). 0 permisos de caja vigentes; 4 perfiles,
+  6 pedidos. El registro `supabase_migrations.schema_migrations` sigue en 29 (última `20261021041602`): las aplicadas por
+  script controlado no figuran ahí. `20261114120000` y `20261114130000` **no están aplicadas**; el código nuevo las necesita
+  antes de publicarse.
 - Pruebas locales: `C:\FORMA\operacion\16_pruebas_presupuestos.ps1`.
 
 ## Git (06/11/2026)
