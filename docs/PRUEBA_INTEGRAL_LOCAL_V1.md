@@ -19,7 +19,7 @@ Conviene usar dos ventanas de Chrome: una normal con Admin y otra de incógnito 
 | # | Acción | Esperado |
 |---|---|---|
 | 0.1 | Chrome: permitir ventanas emergentes para el sitio (ícono de la barra de direcciones) | Los tickets se abren para imprimir |
-| 0.2 | Ticketera como impresora predeterminada; en el diálogo: márgenes «Ninguno», escala 100 % | — |
+| 0.2 | Ticketera **Ethernet**: debe estar instalada como impresora de Windows (Configuración → Impresoras; con el driver del fabricante o por IP). Elegirla en el diálogo de impresión de Chrome: márgenes «Ninguno», escala 100 % | Aparece en la lista de impresoras de Chrome. Si no aparece, el sistema no puede imprimir en ella (no hay impresión directa por red) |
 | 0.3 | Nueva venta → elegir **Ticket 80 mm** o **58 mm** → **Probar ticketera** | El texto entra completo, sin cortes ni hoja A4 en blanco. Si sale cortado, probar el otro ancho |
 | 0.4 | Escáner en modo teclado con Enter al final (configuración de fábrica habitual) | — |
 | 0.5 | Admin → **Códigos** → vincular 2 códigos de barras reales de librería a sus códigos internos (ej. un folio → `420106`) | «Código vinculado» y aparecen en la lista |
@@ -79,8 +79,10 @@ Se usa un ítem de inventario **ficticio** para no alterar existencias reales; e
 | 4b.6 | Ventas | Repetir el envío (doble clic en Crear) | Un solo pedido; stock sigue en 7 |
 | 4b.7 | Ventas | Pedidos → ese pedido → Cancelar pedido | Stock **10** (anulación); en el historial del ítem figuran «Venta −3» y «Anulación de venta +3» |
 | 4b.8 | Ventas | Nueva venta → 11 folios → Cobrar total → Crear | Rechazado: «No hay stock suficiente…»; el carrito se conserva. Vaciarlo |
-| 4b.9 | Ventas + Admin | Vender 2 folios cobrados; completar el trabajo en Producción; marcar entregado; Admin → detalle → Devolución de artículos: 1 | Stock 8 → 9 tras la devolución |
-| 4b.10 | Admin | Desvincular el Folio A4 y volver su tipo a «Sin definir»; desactivar el ítem PRUEBA E2E | Las ventas reales del folio no descuentan hasta cargar el conteo real |
+| 4b.9 | Ventas | Vender 2 folios cobrados | Stock 8; el pedido queda **«Listo» sin pasar por Producción** (no aparece en el tablero) |
+| 4b.10 | Ventas | Pedido mixto: 1 folio + Plastificado A4, cobrado | Stock 7; en Producción aparece **solo el plastificado**; al terminarlo, el pedido queda «Listo» |
+| 4b.11 | Ventas + Admin | Marcar entregado el pedido de 4b.9; Admin → detalle → Devolución de artículos: 1 | Stock 7 → 8 tras la devolución |
+| 4b.12 | Admin | Desvincular el Folio A4 y volver su tipo a «Sin definir»; desactivar el ítem PRUEBA E2E | Las ventas reales del folio no descuentan hasta cargar el conteo real |
 
 ## 5. Borrador y operación interrumpida (Ventas)
 
