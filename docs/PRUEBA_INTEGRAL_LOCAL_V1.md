@@ -65,6 +65,23 @@ Conviene usar dos ventanas de Chrome: una normal con Admin y otra de incógnito 
 | 4.5 | Imprimir ticket | Ticket comercial con productos, total, pagado y saldo $0 |
 | 4.6 | Nueva venta | Vuelve al campo de código, listo para el próximo cliente |
 
+## 4b. Stock de artículo físico (requiere la migración `20261116120000` aplicada)
+
+Se usa un ítem de inventario **ficticio** para no alterar existencias reales; el vínculo se quita al terminar.
+
+| # | Quién | Acción | Esperado |
+|---|---|---|---|
+| 4b.1 | Admin | Inventario y stock → Nuevo insumo `PRUEBA E2E Folio (inventario)`, unidad `unidades`, stock inicial **10** | Stock 10 |
+| 4b.2 | Admin | Admin → Códigos → Tipo operativo: Folio A4 = «Artículo físico con stock» → Stock de artículos físicos: vincular Folio A4 al ítem PRUEBA E2E, 1 por venta | «Vinculado»; stock actual 10 |
+| 4b.3 | Ventas | Nueva venta → escanear el Folio 3 veces | Aviso con stock 10 |
+| 4b.4 | Ventas | Pedido → cliente PRUEBA E2E Cliente Local → **Presupuesto** (pagado 0) → Crear | Stock sigue en **10** (un presupuesto no descuenta) |
+| 4b.5 | Ventas | Nueva venta → 3 folios → Cobrar total → Crear | Stock **7** (descuenta al confirmar la venta cobrada) |
+| 4b.6 | Ventas | Repetir el envío (doble clic en Crear) | Un solo pedido; stock sigue en 7 |
+| 4b.7 | Ventas | Pedidos → ese pedido → Cancelar pedido | Stock **10** (anulación); en el historial del ítem figuran «Venta −3» y «Anulación de venta +3» |
+| 4b.8 | Ventas | Nueva venta → 11 folios → Cobrar total → Crear | Rechazado: «No hay stock suficiente…»; el carrito se conserva. Vaciarlo |
+| 4b.9 | Ventas + Admin | Vender 2 folios cobrados; completar el trabajo en Producción; marcar entregado; Admin → detalle → Devolución de artículos: 1 | Stock 8 → 9 tras la devolución |
+| 4b.10 | Admin | Desvincular el Folio A4 y volver su tipo a «Sin definir»; desactivar el ítem PRUEBA E2E | Las ventas reales del folio no descuentan hasta cargar el conteo real |
+
 ## 5. Borrador y operación interrumpida (Ventas)
 
 | # | Acción | Esperado |
