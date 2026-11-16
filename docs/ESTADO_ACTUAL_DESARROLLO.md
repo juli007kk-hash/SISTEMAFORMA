@@ -3,12 +3,16 @@
 **Último avance:** 04/11/2026. **Rama de referencia:** `desarrollo/sprint-02-consolidacion`.
 No contiene contraseñas ni credenciales.
 
-## Stock de artículos físicos (16/11/2026, LOCAL, sin aplicar ni publicar)
+## Stock de artículos físicos (publicado en la vista previa el 16/11/2026)
 
 - Migración `20261116120000_forma_physical_stock.sql`: descuento al confirmar, compensación por anulación y devolución,
   vínculos por administración. Pruebas locales: stock 41/41 y regresión completa aprobada.
-- Para FORMA PRUEBAS (requiere autorización): respaldo del día (`14_respaldo_y_restauracion.ps1`), `18_aplicar_stock_fisico.ps1`,
-  push sin forzar de los commits locales. Reversión: `C:\FORMA\operacion\revertir_stock_fisico.sql` (conserva historial).
+- **16/11, autorizado:** respaldo `forma_pruebas_20261116.dump` (405.762 bytes, huella OK) restaurado sin errores;
+  `18_aplicar_stock_fisico.ps1` CONFIRMADO (stock real intacto: 1 ítem, 1 movimiento; 0 vínculos; 24 políticas; 6 pedidos,
+  7 pagos); push sin forzar `piloto-20261106` = `54bf347`; vista previa caché v10, archivos idénticos al commit; anon 401 en
+  todo lo nuevo; sitio principal sin cambios. Reversión: `C:\FORMA\operacion\revertir_stock_fisico.sql` (conserva historial).
+- **En revisión, solo local:** `20261116130000_forma_resale_without_production.sql` (artículos de reventa fuera de Producción;
+  pedido 100 % reventa queda «listo» al confirmarse). No aplicado ni publicado.
 
 ## Flujo operativo V1.0 de mostrador (publicado en la vista previa el 14/11/2026)
 
