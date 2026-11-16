@@ -11,8 +11,12 @@ No contiene contraseñas ni credenciales.
   `18_aplicar_stock_fisico.ps1` CONFIRMADO (stock real intacto: 1 ítem, 1 movimiento; 0 vínculos; 24 políticas; 6 pedidos,
   7 pagos); push sin forzar `piloto-20261106` = `54bf347`; vista previa caché v10, archivos idénticos al commit; anon 401 en
   todo lo nuevo; sitio principal sin cambios. Reversión: `C:\FORMA\operacion\revertir_stock_fisico.sql` (conserva historial).
-- **En revisión, solo local:** `20261116130000_forma_resale_without_production.sql` (artículos de reventa fuera de Producción;
-  pedido 100 % reventa queda «listo» al confirmarse). No aplicado ni publicado.
+- **Reventa sin Producción (aprobada y publicada el 16/11):** `20261116130000_forma_resale_without_production.sql`. Respaldo
+  previo `forma_pruebas_20261116_1358.dump` (435.756 bytes, huella OK, restaurado sin errores); `19_aplicar_reventa_sin_produccion.ps1`
+  CONFIRMADO (6 pedidos, 7 pagos, 1 trabajo, 1 movimiento, 0 vínculos: sin cambios); push sin forzar `piloto-20261106` = `85b79e7`.
+  Vista previa: archivos idénticos al commit (caché v10); sitio principal sin cambios.
+- Los fallos de respaldo/pruebas del 16/11 fueron de credenciales (contraseña rechazada), no de conexión ni configuración.
+  Scripts endurecidos: un respaldo fallido se elimina; la migración exige respaldo con huella y restauración correcta.
 
 ## Flujo operativo V1.0 de mostrador (publicado en la vista previa el 14/11/2026)
 
