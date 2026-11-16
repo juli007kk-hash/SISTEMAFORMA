@@ -99,6 +99,24 @@ Motor: una sola fuente de precios (variantes), validación en el servidor, tramo
 **historial de cambios de precios** (`forma_price_history`), recetas que consumen **por unidad vendida o por hoja física**
 y cotización asistida cuando no hay precio.
 
+## Stock de artículos físicos (librería) · migración `20261116120000`
+
+- **Vínculo:** Admin → Códigos → «Stock de artículos físicos». Solo productos de tipo «Artículo físico con stock», vinculados a un
+  ítem de Inventario (con unidades por venta, ej. caja ×10). Un producto con stock directo no puede tener receta, y un servicio
+  de imprenta no puede vincularse: nunca se descuenta dos veces.
+- **Momento del descuento:** cuando el pedido queda **confirmado** (exige el anticipo cobrado) o cuando una venta de mostrador
+  se crea ya confirmada. Presupuesto, esperando confirmación o un cobro sin confirmar **no** descuentan. Sin stock suficiente,
+  la confirmación se rechaza («STOCK_INSUFICIENTE») y el carrito o presupuesto se conserva.
+- **Sin duplicados:** una sola baja por renglón (índice único en la base), la clave de reintento de la venta, y bloqueo del ítem
+  para ventas simultáneas. Avances posteriores (producción, listo, entregado) no vuelven a descontar.
+- **Anulación:** cancelar un pedido confirmado reintegra una vez lo vendido menos lo ya devuelto («Anulación de venta»).
+  **Devolución:** Admin, desde el detalle del pedido, «Devolución de artículos»: parcial, nunca más de lo vendido, sin repetir
+  ante reintentos. Repone stock; el dinero no se devuelve desde allí. Ningún movimiento se borra.
+- **Stock inicial e ingresos:** Inventario y stock (alta con stock inicial; «Compra / reposición», «Stock inicial (conteo real)»,
+  merma, corrección). Solo administración. Sin conteos reales no se carga nada.
+- La venta muestra el stock disponible y avisa si no alcanza. Conciliación: `forma_stock_sales_reconcile()`.
+- Pendiente conocido: los artículos físicos también aparecen en la cola de Producción (paso de preparación) como cualquier renglón.
+
 ## Información comercial que falta (no se inventó)
 
 1. Fotocopias y papeles especiales: confirmar si también se cobran por cara (quedaron «sin definir»).

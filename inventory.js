@@ -81,7 +81,7 @@
       '<h4>Registrar movimiento · '+esc(x.name)+'</h4><div class="two">'+
       '<div class="field"><label>Operación</label><select id="invDirection"><option value="1">Entrada (+)</option><option value="-1">Salida (−)</option></select></div>'+
       '<div class="field"><label>Cantidad *</label>'+fieldNumber('invDelta','0.001','0.001','1')+'</div>'+
-      '<div class="field"><label>Motivo</label><select id="invReason"><option value="compra">Compra / reposición</option><option value="consumo">Consumo manual (sin vincular a pedido)</option><option value="devolucion">Devolución</option><option value="merma">Merma / pérdida</option><option value="correccion">Corrección de inventario</option></select></div>'+
+      '<div class="field"><label>Motivo</label><select id="invReason"><option value="compra">Compra / reposición</option><option value="stock_inicial">Stock inicial (conteo real)</option><option value="consumo">Consumo manual (sin vincular a pedido)</option><option value="devolucion">Devolución</option><option value="merma">Merma / pérdida</option><option value="correccion">Corrección de inventario</option></select></div>'+
       '</div><button class="btn" type="submit">Guardar movimiento</button></form>';
     if(mode==='edit')return '<form id="invEditForm" class="box"><h4>Editar insumo</h4><div class="two">'+
       '<div class="field"><label>Código</label><input id="invEditCode" maxlength="50" value="'+esc(x.code||'')+'"></div>'+
@@ -189,7 +189,7 @@
         encodeURIComponent(id)+'&order=created_at.desc&limit=30');
       if(currentId!==id||mode!=='history')return;
       target.innerHTML=data.length?data.map(m=>'<div class="row" style="border-bottom:1px solid #eee;padding:8px 0">'+
-        '<span>'+esc(new Date(m.created_at).toLocaleString('es-AR'))+' · '+esc(m.reason)+'</span>'+
+        '<span>'+esc(new Date(m.created_at).toLocaleString('es-AR'))+' · '+esc(({compra:'Compra / reposición',consumo:'Consumo',devolucion:'Devolución',merma:'Merma',correccion:'Corrección',stock_inicial:'Stock inicial',venta:'Venta',anulacion_venta:'Anulación de venta'})[m.reason]||m.reason)+'</span>'+
         '<b>'+(Number(m.quantity_delta)>0?'+':'')+number(m.quantity_delta)+'</b></div>').join(''):
         '<div class="muted">Sin movimientos.</div>';
     }catch(e){if(currentId===id)target.textContent='No se pudo consultar el historial: '+err(e)}

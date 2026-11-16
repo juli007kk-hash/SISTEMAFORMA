@@ -3,6 +3,13 @@
 **Último avance:** 04/11/2026. **Rama de referencia:** `desarrollo/sprint-02-consolidacion`.
 No contiene contraseñas ni credenciales.
 
+## Stock de artículos físicos (16/11/2026, LOCAL, sin aplicar ni publicar)
+
+- Migración `20261116120000_forma_physical_stock.sql`: descuento al confirmar, compensación por anulación y devolución,
+  vínculos por administración. Pruebas locales: stock 41/41 y regresión completa aprobada.
+- Para FORMA PRUEBAS (requiere autorización): respaldo del día (`14_respaldo_y_restauracion.ps1`), `18_aplicar_stock_fisico.ps1`,
+  push sin forzar de los commits locales. Reversión: `C:\FORMA\operacion\revertir_stock_fisico.sql` (conserva historial).
+
 ## Flujo operativo V1.0 de mostrador (publicado en la vista previa el 14/11/2026)
 
 - **14/11, autorizado:** respaldo `forma_pruebas_20261114.dump` (360.198 bytes, huella OK) restaurado en

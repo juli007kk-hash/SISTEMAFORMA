@@ -27,7 +27,11 @@ function presetFrom(v){const a={...(v?.attributes||{})};delete a.tramo;return a}
 function addOrIncrement(p,v){const a=presetFrom(v);const same=cart.find(i=>i.product_id===p.id&&(i.variant_id||null)===(v?.id||null)&&!i.notes&&!i.configuration?.caras);
  if(same){const q=Number(same.quantity)+1,s=priceLine(p,a,q);Object.assign(same,{quantity:q,unit_price:s.quote?null:s.price,line_total:s.quote?null:s.total,is_quote:!!s.quote,product_code:s.code})}
  else{const s=priceLine(p,a,1);cart.push(cartLine(p,s,a,1,null))}
- STORE.set('forma_cart',cart);renderCart();toast('Agregado: '+p.name+(v?' · '+v.name:''))}
+ STORE.set('forma_cart',cart);renderCart();
+ // Aviso de stock (el control definitivo lo hace el servidor al confirmar la venta).
+ loadStock().then(()=>{const s=stockFor(p.id,v?.id||null);if(!s){toast('Agregado: '+p.name+(v?' · '+v.name:''));return}
+  const pedido=cart.filter(i=>i.product_id===p.id).reduce((t,i)=>t+Number(i.quantity),0)*Number(s.units_per_sale);
+  toast('Agregado: '+p.name+' · stock '+Number(s.stock)+(pedido>Number(s.stock)?' · NO ALCANZA para '+pedido:''),pedido>Number(s.stock))})}
 async function lookup(){const inp=$o('codeInput'),c=inp.value.trim();if(!c)return;inp.value='';
  const hit=await findCode(c);
  if(!hit){search=c.toLowerCase();$('searchInput').value=c;renderGrid();toast('No hay un código exacto «'+c+'». Se muestran resultados por nombre.',true);return}
@@ -116,7 +120,7 @@ window.formaOrderDone=(ord,p)=>{
  const c={full_name:p.customer.full_name,phone:p.customer.phone,address:p.customer.address};
  lastOrder={o:{order_number:ord.order_number,created_at:new Date().toISOString(),customers:c,status:p.order.status,total:ord.total,subtotal:p.order.subtotal,delivery_amount:p.order.delivery_amount,surcharge_amount:p.order.surcharge_amount,paid_amount:ord.paid_amount,balance_due:ord.balance_due,notes:p.order.notes,delivery_type:p.order.delivery_type,urgent:String(p.order.notes||'').includes('[URGENTE]')},
   items:p.items,pays:Number(ord.paid_amount)>0?[{amount:ord.paid_amount,method:methods.find(m=>m.id===p.payment_method_id)?.name}]:[]};
- clearForm();STORE.del('forma_checkout_form');
+ clearForm();STORE.del('forma_checkout_form');stockInfo=null;
  const n=$('checkoutMsg');n.innerHTML='<div class="okmsg"><b>Pedido #'+esc(ord.order_number)+' creado.</b> '+(ord.customer_id&&p.customer.id?'Cliente frecuente reutilizado.':'')+'</div><div class="actions"><button class="btn y" id="doneTicket">Imprimir ticket</button><button class="btn w" id="doneWork">Orden de producción</button><button class="btn" id="doneNext">Nueva venta</button></div>';
  $o('doneTicket').onclick=()=>window.formaPrintTicket(lastOrder.o,lastOrder.items,lastOrder.pays);
  $o('doneWork').onclick=()=>window.formaPrintWorkOrder(lastOrder.o,lastOrder.items);
@@ -165,6 +169,7 @@ async function renderCodesAdmin(){const box=$o('adminCodes');await loadCodes(tru
   '<div class="box"><h3>Códigos vinculados ('+codes.length+')</h3><input id="lkFilter" placeholder="Buscar"><div id="lkRows" class="adminList"></div></div>'+
   '<div class="box"><h3>Unidad de cobro de impresiones</h3><p class="muted">Necesaria para que la calculadora convierta páginas en cantidad a cobrar. Es una definición comercial: elegí la que corresponde a los precios vigentes.</p>'+
   printing.map(p=>'<div class="adminRow row"><span>'+esc(p.name)+'</span><select data-pu="'+esc(p.id)+'"><option value="">Sin definir</option><option value="cara" '+(p.metadata?.print_unit==='cara'?'selected':'')+'>Por cara impresa</option><option value="hoja" '+(p.metadata?.print_unit==='hoja'?'selected':'')+'>Por hoja física</option></select></div>').join('')+'<div id="puMsg"></div></div>'+
+  '<div class="box"><h3>Stock de artículos físicos</h3><p class="muted">Solo productos marcados como «Artículo físico con stock». Al confirmarse la venta se descuenta del ítem de inventario vinculado; al anular se reintegra. El stock inicial y las compras se cargan en Inventario y stock (no se inventan cantidades).</p><div id="skRows" class="adminList"><div class="muted">Cargando…</div></div><div id="skMsg"></div></div>'+
   '<div class="box"><h3>Tipo operativo de cada producto</h3><p class="muted">Ordena el catálogo por rubro operativo (librería con stock, servicios, personalizados, por medida, diseño). No cambia precios.</p><input id="kdFilter" placeholder="Buscar producto"><div id="kdRows" class="adminList"></div><div id="kdMsg"></div></div>';
  const rows=()=>{const q=($o('lkFilter').value||'').toLowerCase();$o('lkRows').innerHTML=codes.filter(c=>!q||(c.code+' '+label(c)).toLowerCase().includes(q)).slice(0,200).map(c=>'<div class="adminRow row"><span><b>'+esc(c.code)+'</b> → '+esc(label(c))+'</span><button class="btn bad" data-unl="'+esc(c.code)+'">Desvincular</button></div>').join('')||'<div class="muted">Sin códigos vinculados.</div>';
   $o('lkRows').querySelectorAll('[data-unl]').forEach(x=>x.onclick=async()=>{if(!confirm('¿Desvincular '+x.dataset.unl+'?'))return;try{await rpc('forma_admin_unlink_code',{p_code:x.dataset.unl});renderCodesAdmin()}catch(e){alert(errText(e))}})};
@@ -178,7 +183,30 @@ async function renderCodesAdmin(){const box=$o('adminCodes');await loadCodes(tru
  const kinds=()=>{const q=($o('kdFilter').value||'').toLowerCase();$o('kdRows').innerHTML=prods.filter(p=>!q||p.name.toLowerCase().includes(q)).map(p=>'<div class="adminRow row"><span>'+esc(p.name)+'</span><select data-kd="'+esc(p.id)+'">'+KINDS.map(([v,t])=>'<option value="'+v+'" '+((p.metadata?.kind||'')===v?'selected':'')+'>'+t+'</option>').join('')+'</select></div>').join('');
   $o('kdRows').querySelectorAll('[data-kd]').forEach(s=>s.onchange=async()=>{try{await rpc('forma_admin_set_product_kind',{p_product_id:s.dataset.kd,p_kind:s.value||null});const p=prods.find(x=>x.id===s.dataset.kd);if(p){p.metadata={...(p.metadata||{})};if(s.value)p.metadata.kind=s.value;else delete p.metadata.kind}msg($o('kdMsg'),'Guardado.','okmsg')}catch(e){msg($o('kdMsg'),errText(e),'err')}})};
  $o('kdFilter').oninput=kinds;kinds();
+ renderStockLinks();
  box.querySelectorAll('[data-pu]').forEach(s=>s.onchange=async()=>{try{await rpc('forma_admin_set_print_unit',{p_product_id:s.dataset.pu,p_unit:s.value||null});const p=prods.find(x=>x.id===s.dataset.pu);if(p){p.metadata={...(p.metadata||{})};if(s.value)p.metadata.print_unit=s.value;else delete p.metadata.print_unit}msg($o('puMsg'),'Guardado.','okmsg')}catch(e){msg($o('puMsg'),errText(e),'err')}})}
+
+/* ---------- Stock de artículos físicos ---------- */
+let stockInfo=null;
+async function loadStock(force){if(stockInfo&&!force)return stockInfo;try{stockInfo=await rpc('forma_stock_available')}catch{stockInfo=[]}return stockInfo}
+function stockFor(pid,vid){const s=stockInfo||[];return s.find(x=>x.product_id===pid&&x.variant_id===vid)||s.find(x=>x.product_id===pid&&!x.variant_id)||null}
+window.formaStockFor=stockFor;
+async function renderStockLinks(){const box=$o('skRows');if(!box)return;await loadStock(true);let items=[];try{items=await rpc('forma_inventory_snapshot')}catch{}
+ const fisicos=prods.filter(p=>p.metadata?.kind==='stock');
+ if(!fisicos.length){box.innerHTML='<div class="muted">Todavía no hay productos marcados como «Artículo físico con stock» (ver «Tipo operativo» abajo).</div>';return}
+ const opts=items.filter(i=>i.active).map(i=>'<option value="'+esc(i.id)+'">'+esc(i.name)+' · stock '+Number(i.stock)+' '+esc(i.unit)+'</option>').join('');
+ box.innerHTML=fisicos.map(p=>{const l=stockFor(p.id,null);return '<div class="adminRow"><div class="row" style="flex-wrap:wrap;gap:8px"><span><b>'+esc(p.name)+'</b> <span class="muted">'+esc(p.master_code||'')+'</span>'+
+  (l?'<div class="muted">→ '+esc(l.item_name)+' · '+Number(l.units_per_sale)+' por venta · stock actual <b>'+Number(l.stock)+'</b> '+esc(l.unit)+'</div>':'<div class="muted">Sin vincular: la venta no descuenta stock.</div>')+'</span>'+
+  (l?'<button class="btn bad" data-sk-un="'+esc(l.link_id)+'">Desvincular</button>':'<span class="actions"><select data-sk-item="'+esc(p.id)+'"><option value="">Elegir ítem de inventario</option>'+opts+'</select><input data-sk-units="'+esc(p.id)+'" type="number" min="0.001" step="0.001" value="1" style="width:80px" title="Unidades por venta"><button class="btn y" data-sk-link="'+esc(p.id)+'">Vincular</button></span>')+'</div></div>'}).join('');
+ box.querySelectorAll('[data-sk-link]').forEach(b=>b.onclick=async()=>{const pid=b.dataset.skLink,item=box.querySelector('[data-sk-item="'+pid+'"]').value,units=Number(box.querySelector('[data-sk-units="'+pid+'"]').value||1);
+  if(!item)return msg($o('skMsg'),'Elegí el ítem de inventario.','err');try{await rpc('forma_admin_link_stock',{p_product_id:pid,p_variant_id:null,p_item_id:item,p_units:units});await renderStockLinks();msg($o('skMsg'),'Vinculado. Las ventas confirmadas descontarán stock.','okmsg')}catch(e){msg($o('skMsg'),errText(e),'err')}});
+ box.querySelectorAll('[data-sk-un]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Desvincular? Las ventas siguientes no descontarán stock; el historial se conserva.'))return;try{await rpc('forma_admin_unlink_stock',{p_link_id:b.dataset.skUn});await renderStockLinks()}catch(e){msg($o('skMsg'),errText(e),'err')}})}
+// Devolución de artículos físicos de un pedido (administración): repone stock; el reintegro de dinero se trata aparte.
+window.formaStockReturn=(o,items)=>{const n=$('detailMsg');if(!n)return;
+ n.innerHTML='<div class="box"><b>Devolución de artículos</b><div class="two"><div class="field"><label>Artículo</label><select id="srItem">'+items.map(i=>'<option value="'+esc(i.id)+'">'+esc(i.product_name)+' × '+Number(i.quantity)+'</option>').join('')+'</select></div><div class="field"><label>Cantidad devuelta</label><input id="srQty" type="number" min="0.001" step="0.001" value="1"></div></div><button class="btn y" id="srSave">Registrar devolución</button><div class="muted">Repone el stock del artículo. El dinero no se devuelve desde aquí.</div><div id="srMsg"></div></div>';
+ let key=crypto.randomUUID();$o('srItem').onchange=$o('srQty').oninput=()=>{key=crypto.randomUUID()};
+ $o('srSave').onclick=async()=>{const q=Number($o('srQty').value);if(!(q>0))return msg($o('srMsg'),'Cantidad inválida.','err');if(!confirm('¿Registrar la devolución de '+q+' unidad(es)?'))return;
+  try{const r=await rpc('forma_stock_return',{p_order_item_id:$o('srItem').value,p_quantity:q,p_request_key:key});msg($o('srMsg'),r.replayed?'Ya estaba registrada (no se repitió).':'Devolución registrada; stock repuesto.','okmsg')}catch(e){msg($o('srMsg'),errText(e),'err')}}};
 
 function init(){initHome();initCart();initAdmin()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
