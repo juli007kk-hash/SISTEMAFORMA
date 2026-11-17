@@ -1,6 +1,23 @@
 # SISTEMA FORMA — Diseño técnico: caja individual por empleado y turno (Paquete B)
 
-Estado: **diseño para revisión. No implementado.** Requisito obligatorio antes del lanzamiento (decisión del 16/11).
+Estado: **implementado en local** (`20261118120000_forma_individual_cash.sql`, `cash.js`), sin aplicar ni publicar. Requisito obligatorio de V1.0.
+
+## 0. Decisiones definitivas (17/11) y cómo quedaron
+
+| Decisión | Implementación |
+|---|---|
+| Cajón físico compartido; efectivo separado por empleado | Sin tabla de cajones: **un turno por persona** (`forma_one_open_shift_per_user`); varios turnos simultáneos |
+| Julián, Lulú y Vani cobran según permisos | Abre caja quien tiene permiso de caja (admin o vendedora habilitada). **Todo cobro del personal exige el turno abierto de quien cobra** (`CAJA_NO_ABIERTA`); la preventista sigue fuera de la caja |
+| Transferencia y QR no suman efectivo | Quedan en el turno de quien cobró (informe por empleado) y no entran al «efectivo esperado» |
+| Pagos combinados | `forma_create_order` con `payments[]` y `forma_register_payments` (todo o nada, idempotente) |
+| Traspasos con origen, destino y confirmación | Pendiente → confirma quien recibe → salida y entrada juntas; no se cierra con traspasos pendientes |
+| Diferencias revisadas por administración | Diferencia ≠ 0 exige motivo y queda `pendiente_revision` hasta que admin la marca revisada (sin umbral: todas se revisan) |
+| Retiros personales solo Julián y Lulú | `withdrawal` y `adjustment` solo admin; puede hacerlo sobre la caja de cualquier persona (queda quién lo registró) |
+| Sin conexión no se imputa a turnos cerrados | La venta guarda el turno capturado (`cash_shift_id`); si se cerró, el servidor la rechaza (`CAJA_CERRADA`) y queda pendiente |
+| Movimientos que no se borran | Disparador `forma_cash_immutable` en movimientos y turnos |
+| Información por empleado y turno (luego sucursal) | `forma_cash_report` por turno y empleado; el turno conserva `branch_id` |
+
+Las secciones siguientes son el diseño original de referencia; donde difieren, manda la tabla anterior (por ejemplo, no se creó `forma_cash_registers` porque hay un solo cajón).
 
 ## 1. Cómo funciona hoy (lo que hay que cambiar)
 
