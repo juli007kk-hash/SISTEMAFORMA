@@ -115,8 +115,17 @@ async function cashBanner(){
  box.innerHTML=shiftState?'':'<div class="notice uxWarn"><b>Tu caja está cerrada.</b> Para cobrar, abrila primero. <button class="btn y" type="button" id="uxOpenCash">Abrir mi caja</button></div>';
  if($u('uxOpenCash'))$u('uxOpenCash').onclick=()=>{closeOv('cartOverlay');showSection('cash')};
 }
+// Verificación con el precio oficial del servidor (forma_price_quote) antes de guardar: muestra el motivo por renglón.
+let checkTimer=null;
+function verifyCart(){clearTimeout(checkTimer);checkTimer=setTimeout(async()=>{
+ let box=$u('uxPriceCheck');if(!box){box=document.createElement('div');box.id='uxPriceCheck';$('createOrderBtn')?.before(box)}
+ if(!cart.length||!navigator.onLine){box.innerHTML='';return}
+ try{await ensureSession();const r=await req('/rest/v1/rpc/forma_price_quote',{method:'POST',body:JSON.stringify({p_items:cart.map(i=>({product_id:i.product_id,variant_id:i.variant_id||null,quantity:Number(i.quantity)}))})});
+  const bad=[];(r.items||[]).forEach((x,k)=>{const c=cart[k];if(!c)return;if(!x.ok)bad.push(c.product_name+': '+x.error);else if(!x.quote&&!c.is_quote&&Math.abs(Number(x.line_total)-Number(c.line_total||0))>0.01)bad.push(c.product_name+': el precio oficial es '+money(x.line_total)+' (quitalo y volvé a agregarlo)')});
+  box.innerHTML=bad.length?'<div class="err"><b>Revisá antes de guardar:</b><br>'+bad.map(esc).join('<br>')+'</div>':'<div class="muted">✓ Precios oficiales verificados con el sistema.</div>'}
+ catch{box.innerHTML=''}},250)}
 function applyCart(fromOpen){
- const modal=$('cartOverlay')?.querySelector('.modal');if(!modal)return;buildCart();
+ const modal=$('cartOverlay')?.querySelector('.modal');if(!modal)return;buildCart();verifyCart();
  const m=MODE[mode],pres=mode==='presupuesto';
  modal.querySelector('.mh h2').textContent=pres?'Guardar presupuesto':'Cobrar venta';
  const nameLabel=fieldOf('customerName')?.querySelector('label');if(nameLabel)nameLabel.textContent=pres?'Cliente *':'Cliente (opcional)';

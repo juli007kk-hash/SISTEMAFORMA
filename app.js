@@ -120,14 +120,22 @@ function attrKeys(vv){const s=new Set;vv.forEach(v=>Object.keys(v.attributes||{}
 function attrOptions(pid,chosen){let pool=vars.filter(v=>v.product_id===pid);const out=[];for(const k of attrKeys(pool)){const vals=[...new Set(pool.map(v=>v.attributes?.[k]).filter(x=>x!==undefined&&x!==null).map(String))];if(!vals.length)continue;const val=vals.includes(String(chosen?.[k]))?String(chosen[k]):vals[0];out.push([k,vals,val]);pool=pool.filter(v=>v.attributes?.[k]===undefined||String(v.attributes[k])===val)}return out}
 function packQty(a){return a?.cantidad!=null?Number(a.cantidad):a?.hojas!=null?Number(a.hojas):null}
 // Precio de un renglón con los precios oficiales del catálogo (mismo cálculo que forma_create_order).
+// Reglas especiales de precio: se leen de los datos del producto (metadata), igual que el servidor (forma_price_line).
+// El nombre del producto solo se usa como respaldo mientras la base no tenga cargadas esas reglas (transición).
+function ruleAddon(p){return p?.metadata?.addon||(p?.slug==='stickers-etiquetas'?{attr:'tipo',value:'adicional agua',base:'base',match:['tamano']}:null)}
+function isMeasure(p){return p?.metadata?.qty_mode?p.metadata.qty_mode==='measure':['encuadernado-espiral','wire-o'].includes(p?.slug)}
+function isPack(v){const a=v?.attributes||{};return a.cantidad!=null||a.hojas!=null}
+function addonBaseVariant(p,v,list){const a=ruleAddon(p);if(!a||v?.attributes?.[a.attr]!==a.value)return null;
+ return list.find(x=>x.product_id===p.id&&x.active!==false&&x.attributes?.[a.attr]===a.base&&(a.match||[]).every(k=>x.attributes?.[k]===v.attributes?.[k]))||'missing'}
+function isDeliveryProduct(p){return p?.metadata?.delivery_fee===true||(p?.metadata?.delivery_fee==null&&p?.slug==='envios')}
 function priceLine(p,chosen,q){
  if(p.pricing_type==='quote')return{quote:true,total:null,code:p.master_code,reason:'quote'};
  if(!vars.some(v=>v.product_id===p.id))return p.base_price==null?{quote:true,total:null,code:p.master_code,reason:'missing'}:{quote:false,price:Number(p.base_price),total:Number(p.base_price)*q,code:p.master_code};
  const vv=vars.filter(v=>v.product_id===p.id&&Object.entries(chosen).every(([k,val])=>v.attributes?.[k]===undefined||String(v.attributes[k])===String(val))&&Object.keys(v.attributes||{}).filter(k=>k!=='tramo').every(k=>chosen[k]!==undefined));
  let e=vv.filter(v=>(v.min_qty==null||q>=v.min_qty)&&(v.max_qty==null||q<=v.max_qty));if(!e.length)e=vv.filter(v=>v.min_qty==null&&v.max_qty==null);e.sort((a,b)=>Number(b.min_qty||0)-Number(a.min_qty||0));
  let v=e[0];if(!v||v.price==null)return{quote:true,total:null,code:null,reason:'missing'};
- let price=Number(v.price),mult=q;if(['encuadernado-espiral','wire-o'].includes(p.slug)||v.attributes?.cantidad!=null||v.attributes?.hojas!=null)mult=1;
- if(p.slug==='stickers-etiquetas'&&v.attributes?.tipo==='adicional agua'){const b=vars.find(x=>x.product_id===p.id&&x.attributes?.tamano===v.attributes?.tamano&&x.attributes?.tipo==='base');if(!b)return{quote:true,total:null,code:null,reason:'missing'};price+=Number(b.price);v={...v,code:b.code+'+'+v.code}}
+ let price=Number(v.price),mult=q;if(isMeasure(p)||isPack(v))mult=1;
+ const b=addonBaseVariant(p,v,vars);if(b==='missing')return{quote:true,total:null,code:null,reason:'missing'};if(b){price+=Number(b.price);v={...v,code:b.code+'+'+v.code}}
  return{quote:false,total:Math.round(price*mult*100)/100,price,code:v.code,variant:v};
 }
 // Impresiones: se cobra por cara impresa; las hojas físicas indican el consumo de papel.
@@ -165,7 +173,7 @@ $('addBtn').onclick=()=>{const notes=$('itemNotes')?.value.trim()||'',pr=printIn
  if(pr&&printInfo.bind){const sp=prods.find(p=>p.slug==='encuadernado-espiral'),size=printSize(current,attrs);if(sp){const s=priceLine(sp,{tamano:size},pr.hojasPorJuego);for(let k=0;k<pr.juegos;k++)cart.push(cartLine(sp,s,{tamano:size},pr.hojasPorJuego,'Juego '+(k+1)+' de '+pr.juegos))}}
  STORE.set('forma_cart',cart);renderCart();closeOv('productOverlay');window.formaAfterAdd?window.formaAfterAdd():openCart()}
 function renderCart(){$('cartTotal').textContent=money(cart.reduce((s,i)=>s+Number(i.line_total||0),0));$('cartItems').innerHTML=cart.length?cart.map(i=>`<div class="box"><div class="row"><div><b>${esc(i.product_name)}</b><div class="muted">${esc(i.product_code||'')}</div></div><button class="x" data-r="${esc(i.uid)}">×</button></div><div class="row"><span>${i.is_quote?'A cotizar':'Importe'}</span><b>${i.is_quote?'Pendiente':money(i.line_total)}</b></div></div>`).join(''):'<div class="notice">Pedido vacío.</div>';$('cartItems').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{cart=cart.filter(i=>i.uid!==b.dataset.r);STORE.set('forma_cart',cart);renderCart();checkout()});checkout()}
-function renderDelivery(){const p=prods.find(x=>x.slug==='envios'),vv=vars.filter(v=>v.product_id===p?.id);$('deliverySelect').innerHTML='<option value="0">Retiro · $0</option>'+vv.map(v=>`<option value="${esc(v.price)}">${esc(v.name)} · ${money(v.price)}</option>`).join('');$('paymentSelect').innerHTML=methods.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');$('deliverySelect').onchange=checkout;$('installmentsCheck').onchange=checkout;$('paidAmount').oninput=checkout}
+function renderDelivery(){const p=prods.find(x=>isDeliveryProduct(x)),vv=vars.filter(v=>v.product_id===p?.id);$('deliverySelect').innerHTML='<option value="0">Retiro · $0</option>'+vv.map(v=>`<option value="${esc(v.price)}">${esc(v.name)} · ${money(v.price)}</option>`).join('');$('paymentSelect').innerHTML=methods.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');$('deliverySelect').onchange=checkout;$('installmentsCheck').onchange=checkout;$('paidAmount').oninput=checkout}
 function nums(){const sub=cart.reduce((s,i)=>s+Number(i.line_total||0),0),del=Number($('deliverySelect').value||0),sur=$('installmentsCheck').checked?(sub+del)*.12:0,tot=sub+del+sur;return{sub,del,sur,tot,dep:productionRequired(tot),paid:Number($('paidAmount').value||0)}}
 function checkout(){const n=nums();$('subtotal').textContent=money(n.sub);$('deliveryValue').textContent=money(n.del);$('surcharge').textContent=money(n.sur);$('grandTotal').textContent=money(n.tot);$('deposit').textContent=money(n.dep);$('quoteWarning').classList.toggle('hide',!cart.some(i=>i.is_quote))}
 function openCart(){renderCart();$('cartOverlay').classList.add('open')}function closeOv(id){$(id).classList.remove('open')}window.closeOv=closeOv;$('cartBtn').onclick=openCart;
@@ -273,15 +281,13 @@ function repricePendingPayload(original,products,variants,deliveryFee){
   let price=variant?variant.price:product.base_price;
   if(price!==null&&price!==undefined){
    price=Number(price);
-   if(product.slug==='stickers-etiquetas'&&variant?.attributes?.tipo==='adicional agua'){
-    const base=variants.find(v=>v.product_id===product.id&&v.active!==false&&v.attributes?.tipo==='base'&&v.attributes?.tamano===variant.attributes.tamano);
-    if(base?.price==null)throw Error('No está disponible el precio base de stickers.');
-    price+=Number(base.price);
-   }
+   const base=variant?addonBaseVariant(product,variant,variants):null;
+   if(base==='missing'||(base&&base.price==null))throw Error('No está disponible el precio base del adicional.');
+   if(base)price+=Number(base.price);
    if(!Number.isFinite(price)||price<0)throw Error('Hay un precio inválido en el catálogo.');
   }else{price=null;quoted=true;}
   const a=variant?.attributes||{};
-  const multiplier=variant&&(['encuadernado-espiral','wire-o'].includes(product.slug)||Object.prototype.hasOwnProperty.call(a,'cantidad')||Object.prototype.hasOwnProperty.call(a,'hojas'))?1:quantity;
+  const multiplier=variant&&(isMeasure(product)||isPack(variant))?1:quantity;
   const total=price===null?null:round(price*multiplier);
   subtotal+=total||0;
   return {...item,product_name:product.name,product_code:variant?.code||product.master_code,unit_price:price,line_total:total,is_quote:price===null};
@@ -290,7 +296,7 @@ function repricePendingPayload(original,products,variants,deliveryFee){
  const fee=Number(deliveryFee);
  if(!Number.isFinite(fee)||fee<0||fee!==round(fee))throw Error('Seleccioná una tarifa de entrega válida.');
  if(p.order.delivery_type==='retiro'&&fee!==0)throw Error('El retiro no lleva tarifa de entrega.');
- const surcharge=Number(original.order.surcharge_amount)>0?round((subtotal+fee)*.12):0;
+ const surcharge=(original.order.installments===true||Number(original.order.surcharge_amount)>0)?round((subtotal+fee)*.12):0;
  const total=round(subtotal+fee+surcharge),paid=Number(original.order.paid_amount||0),deposit=round(productionRequired(total));
  if(paid>total)throw Error('El nuevo total es menor al pago registrado. Se necesita revisión administrativa; el pago se conserva.');
  if(quoted&&paid>0)throw Error('Un producto requiere cotización y tiene un pago registrado. Se necesita revisión administrativa.');
@@ -314,7 +320,7 @@ async function preparePendingReview(id){
    req('/rest/v1/product_variants?select=*&active=eq.true')
   ]);
   if(session?.user?.id!==entry.actor_id)throw Error('Volvé a la cuenta que creó el pedido.');
-  const deliveryProducts=new Set(products.filter(p=>p.slug==='envios').map(p=>p.id));
+  const deliveryProducts=new Set(products.filter(p=>isDeliveryProduct(p)).map(p=>p.id));
   const fees=variants.filter(v=>deliveryProducts.has(v.product_id)&&v.price!=null);
   return {entry,products,variants,fees};
  }finally{syncingPending=false;network()}
