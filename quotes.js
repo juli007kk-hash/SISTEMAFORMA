@@ -25,13 +25,16 @@ function card(q){
  const paid=Number(q.paid_amount||0),dep=Number(q.deposit_required||0),ready=paid+0.001>=dep,a=q.label==='archivado';
  const phone=waPhone(q.customer_phone||'');
  const b=(act,txt,cls)=>'<button class="btn '+(cls||'w')+'" data-qa="'+act+'" data-q="'+esc(q.id)+'">'+txt+'</button>';
- const acts=[b('open','Abrir'),b('copy','Copiar mensaje')];
+ const pending=(q.items||[]).some(i=>i.is_quote);
+ const acts=[b('open',pending&&!a?'Abrir y cotizar':'Abrir',pending&&!a?'y':'w'),b('copy','Copiar mensaje')];
  if(phone&&!a)acts.push(b('wa','WhatsApp'));
- if(!a){
+ if(!a&&!pending){
   if(q.label!=='vencido'||paid>0)acts.push(b('sent',q.sent_at?'Marcar reenviado':'Marcar enviado'));
   if(!q.accepted_at&&(q.label!=='vencido'||paid>0))acts.push(b('accepted','Cliente aceptó'));
   if(q.label==='vencido'&&paid===0)acts.push(b('requote','Recotizar','y'));
   if(ready)acts.push(b('confirm','Habilitar para producción','y'));
+ }
+ if(!a){
   if(paid===0)acts.push(b('archive','Archivar','bad'));
  }else acts.push(b('reactivate','Reactivar','y'));
  const pay=!a&&Number(q.balance_due)>0?'<div class="quotePay"><input type="number" min="0" step="0.01" data-qpay="'+esc(q.id)+'" placeholder="Cobro verificado (máx. '+money(q.balance_due)+')">'+
@@ -40,7 +43,8 @@ function card(q){
  return '<div class="box quote" data-quote="'+esc(q.id)+'"><div class="row" style="align-items:flex-start;flex-wrap:wrap;gap:8px"><div><b>#'+esc(q.order_number)+' · '+esc(q.customer_name||'Cliente')+'</b>'+
   '<div class="muted">'+esc(q.customer_phone||'Sin teléfono')+' · '+fecha(q.created_at)+' · '+esc(venc)+'</div></div>'+
   '<div style="text-align:right"><b>'+money(q.total)+'</b><div><span class="quoteTag '+(TONE[q.label]||'')+'">'+esc(LABELS[q.label]||q.label)+'</span></div></div></div>'+
-  '<div class="muted" style="margin:6px 0">Anticipo exigido '+money(dep)+' · cobrado '+money(paid)+(ready&&paid>0?' · <b>listo para habilitar</b>':'')+'</div>'+
+  (pending&&!a?'<div class="notice" style="margin:6px 0">Tiene líneas <b>a cotizar</b>: abrilo y cargá su importe antes de enviarlo o confirmarlo.</div>':'')+
+  '<div class="muted" style="margin:6px 0">Anticipo exigido '+money(dep)+' · cobrado '+money(paid)+(ready&&paid>0&&!pending?' · <b>listo para habilitar</b>':'')+'</div>'+
   pay+'<div class="actions">'+acts.join('')+'</div></div>';
 }
 function render(){
@@ -91,7 +95,8 @@ async function pay(q,btn){
  const amount=Number(document.querySelector('[data-qpay="'+q.id+'"]').value||0),method=document.querySelector('[data-qmethod="'+q.id+'"]').value;
  if(!Number.isFinite(amount)||amount<=0||Math.round(amount*100)!==amount*100)return note('Ingresá un importe válido con hasta dos decimales.',true);
  if(amount>Number(q.balance_due)+0.001)return note('El cobro no puede superar el saldo.',true);
- if(!confirm('¿Verificaste que el pago de '+money(amount)+' está acreditado? No registres cobros solo porque el cliente avisó que transfirió.'))return;
+ const code=methods.find(m=>m.id===method)?.code;
+ if(['transfer','qr'].includes(code)?!window.formaConfirmVerified(method,amount):!confirm('¿Verificaste que el pago de '+money(amount)+' está acreditado? No registres cobros solo porque el cliente avisó que transfirió.'))return;
  const key='forma_payment_retry_'+q.id+'_'+method+'_'+amount;let id=STORE.get(key);if(!id){id=crypto.randomUUID();STORE.set(key,id)}
  busy=true;btn.disabled=true;
  try{await rpc('forma_register_payment',{p_order_id:q.id,p_method_id:method,p_amount:amount,p_request_id:id});STORE.del(key);

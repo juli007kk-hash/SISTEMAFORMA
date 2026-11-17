@@ -208,6 +208,45 @@ window.formaStockReturn=(o,items)=>{const n=$('detailMsg');if(!n)return;
  $o('srSave').onclick=async()=>{const q=Number($o('srQty').value);if(!(q>0))return msg($o('srMsg'),'Cantidad inválida.','err');if(!confirm('¿Registrar la devolución de '+q+' unidad(es)?'))return;
   try{const r=await rpc('forma_stock_return',{p_order_item_id:$o('srItem').value,p_quantity:q,p_request_key:key});msg($o('srMsg'),r.replayed?'Ya estaba registrada (no se repitió).':'Devolución registrada; stock repuesto.','okmsg')}catch(e){msg($o('srMsg'),errText(e),'err')}}};
 
+/* ---------- Detalle del pedido: líneas a cotizar y anulación ---------- */
+const PAYABLE_QUOTE=['presupuesto','esperando_confirmacion'];
+window.formaOrderExtras=async(o,items)=>{const box=$o('orderExtras');if(!box)return;let html='';
+ if(o.status==='cancelado'){let c=null;try{c=(await req('/rest/v1/forma_order_cancellations?order_id=eq.'+encodeURIComponent(o.id)+'&select=*'))[0]}catch{}
+  html+='<div class="box"><b>Pedido anulado</b>'+(c?'<div>'+esc(fecha(c.cancelled_at))+' · Motivo: '+esc(c.reason)+'</div><div class="muted">Estado anterior: '+esc(String(c.previous_status).replaceAll('_',' '))+' · Cobrado al anular: '+money(c.paid_amount)+
+   (c.refund_status==='reintegro_pendiente'?' · <b>Reintegro de dinero pendiente de definir</b> (no se registró ninguna devolución automática)':'')+'</div>':'<div class="muted">Anulado sin motivo registrado (anterior a esta versión).</div>')+'</div>'}
+ const quoting=PAYABLE_QUOTE.includes(o.status)&&!o.quote_archived_at&&!o.quote_accepted_at;
+ const lines=items.filter(i=>i.is_quote||i.special_price);
+ if(quoting&&lines.length&&['admin','seller'].includes(profile?.role))
+  html+='<div class="box"><b>Presupuesto especial</b><div class="muted">Importe total de cada línea a cotizar. Queda registrado quién lo cargó; sin importe la línea no se puede confirmar.</div>'+
+   lines.map(i=>'<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><span>'+esc(i.product_name)+' × '+Number(i.quantity)+(confText(i.configuration)?'<br><small>'+esc(confText(i.configuration))+'</small>':'')+
+    (i.special_price?'<br><small>Cotizado '+money(i.line_total)+(i.priced_at?' · '+esc(fecha(i.priced_at)):'')+'</small>':'<br><small><b>Sin cotizar</b></small>')+'</span>'+
+    '<span class="actions"><input type="number" min="0.01" step="0.01" data-ql="'+esc(i.id)+'" placeholder="Importe de la línea" style="width:150px"><button class="btn y" data-ql-save="'+esc(i.id)+'">'+(i.special_price?'Corregir':'Cotizar')+'</button></span></div>').join('')+'<div id="qlMsg"></div></div>';
+ box.innerHTML=html;
+ box.querySelectorAll('[data-ql-save]').forEach(b=>b.onclick=async()=>{const id=b.dataset.qlSave,v=Number(box.querySelector('[data-ql="'+id+'"]').value||0);
+  if(!(v>0)||Math.round(v*100)!==v*100)return msg($o('qlMsg'),'Ingresá un importe mayor a $0 con hasta dos decimales.','err');
+  if(!confirm('¿Cotizar esta línea en '+money(v)+'? El total y el anticipo se recalculan; si ya lo enviaste, hay que volver a enviarlo.'))return;
+  b.disabled=true;try{const r=await rpc('forma_quote_set_line_price',{p_item_id:id,p_line_total:v,p_note:null});msg($o('qlMsg'),'Cotizado. Nuevo total '+money(r.total)+(r.pending_quote?' · quedan líneas sin cotizar.':'.'),'okmsg');setTimeout(()=>openOrder(o.id),700)}
+  catch(e){msg($o('qlMsg'),errText(e),'err');b.disabled=false}})};
+// Anulación con motivo. Ventas solo anula presupuestos sin cobros; el resto lo autoriza administración (también lo exige la base).
+window.formaCancelOrder=async o=>{const n=$('detailMsg');const admin=profile?.role==='admin';
+ if(!admin&&(Number(o.paid_amount)>0||!PAYABLE_QUOTE.includes(o.status)))return msg(n,'Este pedido tiene cobros o ya está confirmado: la anulación la autoriza administración (Julián o Lulú).','err');
+ const reason=prompt('Motivo de la anulación (obligatorio):','');if(reason===null)return;
+ if(reason.trim().length<5)return msg(n,'Indicá un motivo de al menos 5 caracteres.','err');
+ if(!confirm('¿Anular el pedido #'+o.order_number+'?'+(Number(o.paid_amount)>0?'\n\nTiene '+money(o.paid_amount)+' cobrado. La anulación NO devuelve dinero: el reintegro se registra aparte.':'')+'\n\nSi tenía artículos de stock, se reintegran.'))return;
+ try{const r=await rpc('forma_order_cancel',{p_order_id:o.id,p_reason:reason.trim()});msg(n,r.already?'El pedido ya estaba anulado.':'Pedido anulado.'+(r.refund_status==='reintegro_pendiente'?' Reintegro de '+money(r.paid_amount)+' pendiente de definir.':''),'okmsg');setTimeout(()=>{openOrder(o.id);loadOrders()},700)}
+ catch(e){msg(n,errText(e),'err')}};
+
+/* ---------- Administración: precio base de productos de precio fijo ---------- */
+window.formaBasePrices=()=>{const box=$o('basePriceList');if(!box||profile?.role!=='admin')return;
+ const withVar=new Set(vars.map(v=>v.product_id));const list=prods.filter(p=>p.pricing_type==='fixed'&&!withVar.has(p.id));
+ box.innerHTML='<h3>Productos de precio fijo</h3><div class="muted">Precio por unidad. Los pedidos ya creados conservan su precio; los presupuestos abiertos lo toman al recotizar.</div>'+
+  list.map(p=>'<div class="adminRow"><div class="adminGrid"><div><b>'+esc(p.name)+'</b><div class="muted">Código '+esc(p.master_code||'')+'</div></div><input data-bp="'+esc(p.id)+'" type="number" min="0.01" step="0.01" value="'+Number(p.base_price||0)+'"><button class="btn" data-bp-save="'+esc(p.id)+'">Guardar</button></div></div>').join('')+'<div id="bpMsg"></div>';
+ box.querySelectorAll('[data-bp-save]').forEach(b=>b.onclick=async()=>{const id=b.dataset.bpSave,v=Number(box.querySelector('[data-bp="'+id+'"]').value),p=prods.find(x=>x.id===id);
+  if(!(v>0)||Math.round(v*100)!==v*100)return msg($o('bpMsg'),'Ingresá un precio mayor a $0 con hasta dos decimales.','err');
+  if(!confirm('¿Cambiar el precio de '+(p?.name||'')+' de '+money(p?.base_price)+' a '+money(v)+'?'))return;
+  b.disabled=true;try{const r=await rpc('forma_admin_set_base_price',{p_product_id:id,p_price:v});if(p)p.base_price=v;msg($o('bpMsg'),r.unchanged?'Sin cambios.':'Precio actualizado y registrado en el historial.','okmsg')}
+  catch(e){msg($o('bpMsg'),errText(e),'err')}finally{b.disabled=false}})};
+
 function init(){initHome();initCart();initAdmin()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 // Al mostrar Nueva venta, el foco queda listo para el escáner.

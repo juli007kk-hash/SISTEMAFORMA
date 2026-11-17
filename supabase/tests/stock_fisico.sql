@@ -8,6 +8,8 @@ begin;
 \i C:/Users/User/Downloads/SISTEMAFORMA-desarrollo-sprint-02-consolidacion/supabase/migrations/20261114120000_forma_quotes_inbox.sql
 \i C:/Users/User/Downloads/SISTEMAFORMA-desarrollo-sprint-02-consolidacion/supabase/migrations/20261114130000_forma_customers_codes_print_unit.sql
 \i C:/Users/User/Downloads/SISTEMAFORMA-desarrollo-sprint-02-consolidacion/supabase/migrations/20261116120000_forma_physical_stock.sql
+-- Desde 20261117120000 las anulaciones se hacen con forma_order_cancel (motivo; venta cobrada solo por administración).
+\i C:/Users/User/Downloads/SISTEMAFORMA-desarrollo-sprint-02-consolidacion/supabase/migrations/20261117120000_forma_special_quotes_base_price_cancellation.sql
 create temp table t_resultado(n serial, caso text, prueba text, ok boolean, detalle text) on commit drop;
 create function pg_temp.como(p_rol text, p_uid uuid, p_sql text) returns jsonb language plpgsql as $f$
 declare v jsonb;
@@ -15,6 +17,8 @@ begin
   perform set_config('request.jwt.claim.sub', coalesce(p_uid::text,''), true);
   begin
     execute format('set local role %I', p_rol); execute p_sql into v; reset role;
+    -- Cada llamada es una petición propia: los disparadores diferidos (reventa → listo) se ejecutan al terminarla.
+    set constraints all immediate; set constraints all deferred;
     return jsonb_build_object('ok',true,'r',v);
   exception when others then reset role; return jsonb_build_object('ok',false,'estado',SQLSTATE,'error',SQLERRM);
   end;
@@ -34,6 +38,9 @@ create function pg_temp.venta(p_uid uuid, p_prod uuid, p_var uuid, p_qty numeric
 $f$;
 create function pg_temp.estado(p_uid uuid, p_order uuid, p_status text) returns jsonb language sql as $f$
   select pg_temp.como('authenticated',p_uid,format('with x as (update public.orders set status=%L where id=%L returning 1) select to_jsonb(count(*)) from x',p_status,p_order))
+$f$;
+create function pg_temp.anular(p_uid uuid, p_order uuid) returns jsonb language sql as $f$
+  select pg_temp.como('authenticated',p_uid,format('select public.forma_order_cancel(%L::uuid,%L)',p_order,'PRUEBA E2E anulación'))
 $f$;
 
 do $t$
@@ -125,8 +132,10 @@ begin
   perform pg_temp.chk('5','…pero no se confirma hasta reponer stock (queda en presupuesto)', pg_temp.no(r) and r->>'error' like '%STOCK_INSUFICIENTE%' and (select status='presupuesto' from public.orders where id=o4) and pg_temp.stock(it)=s0, r::text);
 
   -- Anulación (compensación) y que no se repita.
-  r:=pg_temp.estado(ven,o2,'cancelado');
-  perform pg_temp.chk('6','Cancelar la venta confirmada reintegra 3: stock 13', pg_temp.si(r) and pg_temp.stock(it)=13
+  r:=pg_temp.anular(ven,o2);
+  perform pg_temp.chk('6','La vendedora no anula una venta cobrada (stock sigue en 10)', pg_temp.no(r) and pg_temp.stock(it)=10, r::text);
+  r:=pg_temp.anular(adm,o2);
+  perform pg_temp.chk('6','Administración anula la venta confirmada: reintegra 3, stock 13', pg_temp.si(r) and pg_temp.stock(it)=13
     and exists(select 1 from public.forma_stock_movements where item_id=it and reason='anulacion_venta' and quantity_delta=3 and order_id=o2), r::text);
   perform pg_temp.chk('6','El movimiento de venta original se conserva (historial)', exists(select 1 from public.forma_stock_movements where item_id=it and reason='venta' and quantity_delta=-3 and order_id=o2));
   r:=pg_temp.estado(ven,o2,'confirmado');
@@ -134,7 +143,7 @@ begin
   perform public.forma_stock_reverse_order(o2);
   perform pg_temp.chk('6','Reaplicar la anulación: sin efecto', pg_temp.stock(it)=13 and (select count(*) from public.forma_stock_sale_movements s join public.order_items i on i.id=s.order_item_id where i.order_id=o2 and s.kind='anulacion')=1);
   r:=pg_temp.venta(ven,folio,null,1,500,'presupuesto',0,null);
-  r:=pg_temp.estado(ven,(r->'r'->>'id')::uuid,'cancelado');
+  r:=pg_temp.anular(ven,(r->'r'->>'id')::uuid);
   perform pg_temp.chk('6','Cancelar un presupuesto (nunca descontó): no reintegra nada', pg_temp.si(r) and pg_temp.stock(it)=13, r::text);
 
   -- Devoluciones de un pedido entregado (o1: 2 folios).
