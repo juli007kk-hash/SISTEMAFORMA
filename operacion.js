@@ -21,6 +21,8 @@ async function findCode(raw){const c=String(raw||'').trim();if(!c)return null;aw
  const v=vars.find(x=>x.code===c);if(v){const p=prods.find(x=>x.id===v.product_id);if(p)return{p,v}}
  const p=prods.find(x=>x.master_code===c);return p?{p,v:null}:null}
 window.formaFindCode=findCode;
+// Para la búsqueda general y la disponibilidad en las tarjetas.
+window.formaCodes=()=>codes||STORE.get('forma_codes_cache',[]);window.formaLoadCodes=()=>loadCodes();
 function quickAddable(p,v){if(p.pricing_type==='quote'||isPrint(p)||['encuadernado-espiral','wire-o'].includes(p.slug))return false;
  const vv=vars.filter(x=>x.product_id===p.id);if(!vv.length)return p.base_price!=null;return !!v&&v.min_qty==null&&v.max_qty==null&&packQty(v.attributes)==null&&v.attributes?.tipo!=='adicional agua'}
 function presetFrom(v){const a={...(v?.attributes||{})};delete a.tramo;return a}
@@ -196,7 +198,7 @@ async function renderCodesAdmin(){const box=$o('adminCodes');await loadCodes(tru
 let stockInfo=null;
 async function loadStock(force){if(stockInfo&&!force)return stockInfo;try{stockInfo=await rpc('forma_stock_available')}catch{stockInfo=[]}return stockInfo}
 function stockFor(pid,vid){const s=stockInfo||[];return s.find(x=>x.product_id===pid&&x.variant_id===vid)||s.find(x=>x.product_id===pid&&!x.variant_id)||null}
-window.formaStockFor=stockFor;
+window.formaStockFor=stockFor;window.formaLoadStock=loadStock;
 async function renderStockLinks(){const box=$o('skRows');if(!box)return;await loadStock(true);let items=[];try{items=await rpc('forma_inventory_snapshot')}catch{}
  const fisicos=prods.filter(p=>p.metadata?.kind==='stock');
  if(!fisicos.length){box.innerHTML='<div class="muted">Todavía no hay productos marcados como «Artículo físico con stock» (ver «Tipo operativo» abajo).</div>';return}

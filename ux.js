@@ -58,7 +58,13 @@ function renderFavs(){
 }
 function decorateGrid(){const f=favs();$('grid')?.querySelectorAll('.card').forEach(c=>{const b=c.querySelector('[data-p]');if(!b)return;const id=b.dataset.p;let s=c.querySelector('.uxStar');
  if(!s){s=document.createElement('button');s.className='uxStar';s.type='button';s.onclick=e=>{e.stopPropagation();toggleFav(id)};c.querySelector('h3')?.prepend(s)}
- const on=f.includes(id);s.textContent=on?'★':'☆';s.title=on?'Quitar de favoritos':'Agregar a favoritos';s.classList.toggle('on',on)})}
+ const on=f.includes(id);s.textContent=on?'★':'☆';s.title=on?'Quitar de favoritos':'Agregar a favoritos';s.classList.toggle('on',on);
+ // Disponibilidad de los artículos con stock (el control definitivo lo hace el servidor al confirmar).
+ const st=window.formaStockFor?.(id,null);let tag=c.querySelector('.uxStock');
+ if(st){if(!tag){tag=document.createElement('span');tag.className='uxStock';c.querySelector('h3')?.after(tag)}const n=Number(st.stock);tag.textContent=n>0?'Disponibles: '+n:'Sin stock';tag.classList.toggle('none',n<=0)}else if(tag)tag.remove()})}
+let stockAsked=false;
+function ensureStockAndCodes(){if(stockAsked||!session?.user?.id)return;stockAsked=true;
+ Promise.all([window.formaLoadStock?.(true),window.formaLoadCodes?.()]).then(()=>{decorateGrid();if(search)renderGrid()}).catch(()=>{});setTimeout(()=>{stockAsked=false},60000)}
 const origGrid=window.renderGrid;window.renderGrid=function(){origGrid.apply(this,arguments);decorateGrid()};
 // Más usados: cuenta cada producto nuevo que entra al carrito.
 let seen=new Set((cart||[]).map(i=>i.uid));
@@ -187,7 +193,7 @@ const HINT={orders:'Cada pedido muestra su estado y el siguiente paso. Tocá uno
 const origShow=window.showSection;window.showSection=function(s){origShow.apply(this,arguments);
  let h=$u('uxHint');if(!h){h=document.createElement('div');h.id='uxHint';h.className='uxHint'}
  const sec=$(s+'Section');if(HINT[s]&&sec){sec.before(h);h.textContent=HINT[s];h.classList.remove('hide')}else h.classList.add('hide');
- if(s==='home')applyHome()};
+ if(s==='home'){applyHome();ensureStockAndCodes()}};
 
 /* ---------- Navegación ---------- */
 function initNav(){const hb=$('homeBtn');if(hb){hb.textContent='Venta rápida';hb.onclick=()=>window.formaStart('venta')}
