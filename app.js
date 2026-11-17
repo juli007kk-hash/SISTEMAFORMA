@@ -116,7 +116,9 @@ const normTxt=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g
 function searchText(p){const vv=vars.filter(v=>v.product_id===p.id),bc=(window.formaCodes?.()||[]).filter(c=>c.product_id===p.id).map(c=>c.code);
  return normTxt([p.name,p.description,cats.find(c=>c.id===p.category_id)?.name,p.master_code,...vv.map(v=>v.code+' '+v.name),...bc,...(p.metadata?.tags||[]),p.metadata?.unit_label].join(' '))}
 function searchScore(p,q){const words=normTxt(q).split(/\s+/).filter(Boolean);if(!words.length)return 1;const t=searchText(p),codes=[p.master_code,...vars.filter(v=>v.product_id===p.id).map(v=>v.code),...(window.formaCodes?.()||[]).filter(c=>c.product_id===p.id).map(c=>c.code)].map(normTxt);
- if(words.length===1&&codes.includes(words[0]))return 100;let s=0;for(const w of words){const stem=w.length>3?w.replace(/(es|s)$/,''):w;if(!t.includes(stem))return 0;s+=normTxt(p.name).startsWith(stem)?3:normTxt(p.name).includes(stem)?2:1}return s}
+ if(words.length===1&&codes.includes(words[0]))return 100;let s=0;const nm=normTxt(p.name),nw=nm.split(/[^a-z0-9]+/).map(x=>x.length>3?x.replace(/(es|s)$/,''):x);
+ // Palabra completa del nombre (singular o plural) antes que un prefijo: «fotos» → Fotos antes que Fotocopias.
+ for(const w of words){const stem=w.length>3?w.replace(/(es|s)$/,''):w;if(!t.includes(stem))return 0;s+=(nm.startsWith(stem)?3:nm.includes(stem)?2:1)+(nw.includes(stem)?2:0)}return s}
 function listProducts(){let a=prods;if(search){return a.map(p=>[p,searchScore(p,search)]).filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1]||x[0].name.localeCompare(y[0].name)).map(x=>x[0])}if(active==='mas-vendidos')a=a.filter(p=>p.metadata?.featured===true);else{const c=cats.find(x=>x.slug===active);a=a.filter(p=>p.category_id===c?.id)}return a}
 // Unidad de cobro visible: cómo se cuenta y se cobra cada producto.
 function unitLabel(p){return p?.metadata?.unit_label||(p?.metadata?.print_unit==='cara'?'cara impresa':isMeasure(p)?'trabajo':'unidad')}
@@ -204,42 +206,56 @@ function pendingError(e){
  if(/sesión|cuenta/.test(raw))return 'Iniciá sesión con la cuenta que creó el pedido.';
  return 'No se pudo enviar. El pedido sigue guardado para reintentar.';
 }
+// Cobro al crear un pedido: permiso de caja y turno abierto de quien cobra (se guarda el turno para que una venta sin
+// conexión nunca caiga en otro). Devuelve el texto del impedimento, o null si se puede cobrar. Lo usan el carrito y el puesto de venta.
+async function prepareCollection(p){
+ if(!(Number(p.order.paid_amount)>0)||!['admin','seller'].includes(profile?.role))return null;
+ if(profile.role==='seller'&&!profile.cash_access)return 'No tenés permiso de caja: guardá el pedido sin cobrar (pagado $0). El cobro lo registra quien tiene caja.';
+ const sh=await window.formaEnsureShift?.();if(!sh)return 'Tu caja está cerrada: abrí tu caja (Caja → Abrir mi caja) para cobrar, o guardá el pedido sin cobrar.';
+ p.cash_shift_id=sh;return null}
+// Guardado de un pedido: primero en la cola del dispositivo (sin conexión no se pierde), luego al servidor con la misma clave
+// de idempotencia. onQueued vacía la pantalla apenas queda guardado, para que no se pueda cargar dos veces; canRestore dice si
+// la pantalla sigue libre para devolverle el pedido rechazado (si no, queda en la cola para revisión, como antes).
+// Resultado: sent (con ord), queued (se enviará; no cargarlo otra vez), rejected (el servidor no lo aceptó: se restaura) o error.
+async function submitOrder(p,onQueued,canRestore=()=>true){
+ const actorId=session?.user?.id,requestId=crypto.randomUUID();
+ if(!actorId)return{state:'error',text:'Iniciá sesión para guardar el pedido.'};
+ try{const queue=STORE.get('forma_pending_orders',[]);queue.push({id:requestId,actor_id:actorId,created_at:new Date().toISOString(),payload:p});STORE.set('forma_pending_orders',queue)}
+ catch{return{state:'error',text:'No se pudo guardar en este dispositivo. El pedido se conserva; liberá espacio antes de continuar.'}}
+ onQueued?.();
+ try{
+  if(!navigator.onLine)return{state:'queued',text:'Pedido guardado en este dispositivo. Se enviará con tu cuenta al recuperar conexión.'};
+  const ord=await submitPayload(p,requestId,actorId);
+  removePending(requestId);return{state:'sent',ord};
+ }catch(e){
+  const raw=String(e?.message||e);
+  if(e.status>=400&&e.status<500&&session?.user?.id===actorId&&canRestore()){
+   removePending(requestId);
+   return{state:'rejected',code:(raw.match(/\b[A-Z][A-Z_]{3,}\b/)||[])[0]||null,text:/CAJA_(NO_ABIERTA|CERRADA|INVALIDA)/.test(raw)?serverText(e)+'.':/STOCK_INSUFICIENTE/.test(raw)?'No hay stock suficiente: '+serverText(e)+'.':/PRICE_CHANGED|DELIVERY_PRICE_CHANGED/.test(raw)?'Cambió un precio oficial. Revisá los renglones antes de enviarlo nuevamente.':'El servidor no aceptó el pedido: revisá los datos y los precios antes de enviarlo nuevamente.'}}
+  const queue=STORE.get('forma_pending_orders',[]),entry=queue.find(x=>x.id===requestId);
+  if(entry){entry.last_error=isNetworkFailure(e)?null:pendingError(e);try{STORE.set('forma_pending_orders',queue)}catch{}}
+  return{state:'queued',text:isNetworkFailure(e)?'Pedido guardado localmente. Reintentá sincronizar; no lo cargues otra vez.':pendingError(e)};
+ }finally{network()}
+}
+window.formaPrepareCollection=prepareCollection;window.formaSubmitOrder=submitOrder;
 $('createOrderBtn').onclick=async()=>{
  if(!cart.length)return msg($('checkoutMsg'),'Agregá productos.','err');
  if(!$('customerName').value.trim())return msg($('checkoutMsg'),'Ingresá el nombre del cliente.','err');
- const p=orderPayload(),submittedCart=cart.slice(),actorId=session?.user?.id,requestId=crypto.randomUUID();
- if(!actorId)return msg($('checkoutMsg'),'Iniciá sesión para guardar el pedido.','err');
+ const p=orderPayload(),submittedCart=cart.slice();
+ if(!session?.user?.id)return msg($('checkoutMsg'),'Iniciá sesión para guardar el pedido.','err');
  if(Number(p.order.paid_amount)>Number(p.order.total)+0.001)return msg($('checkoutMsg'),'El pago ingresado no puede superar el total del pedido.','err');
  // Cobro combinado (Venta rápida): cada medio con su importe; la suma es lo pagado.
  const parts=window.formaPayParts?.();if(Number(p.order.paid_amount)>0&&parts&&parts.length>1)p.payments=parts;
  if(Number(p.order.paid_amount)>0&&!(p.payments||[{payment_method_id:p.payment_method_id,amount:Number(p.order.paid_amount)}]).every(x=>confirmVerified(x.payment_method_id,Number(x.amount))))return msg($('checkoutMsg'),'Cobro no registrado. Si la transferencia no se acreditó, guardá el pedido sin cobrar y cobralo al verificarla.','err');
- // El cobro entra al turno de caja de quien cobra; se guarda el turno para que una venta sin conexión nunca caiga en otro.
- if(Number(p.order.paid_amount)>0&&['admin','seller'].includes(profile?.role)){
-  if(profile.role==='seller'&&!profile.cash_access)return msg($('checkoutMsg'),'No tenés permiso de caja: guardá el pedido sin cobrar (pagado $0). El cobro lo registra quien tiene caja.','err');
-  const sh=await window.formaEnsureShift?.();if(!sh)return msg($('checkoutMsg'),'Tu caja está cerrada: abrí tu caja (Caja → Abrir mi caja) para cobrar, o guardá el pedido sin cobrar.','err');p.cash_shift_id=sh}
+ const block=await prepareCollection(p);if(block)return msg($('checkoutMsg'),block,'err');
  $('createOrderBtn').disabled=true;
- let queued=false;
  try{
-  const queue=STORE.get('forma_pending_orders',[]);
-  queue.push({id:requestId,actor_id:actorId,created_at:new Date().toISOString(),payload:p});
-  STORE.set('forma_pending_orders',queue);queued=true;
-  cart=[];STORE.set('forma_cart',cart);renderCart();
-  if($('urgentCheck'))$('urgentCheck').checked=false;
-  if(!navigator.onLine){msg($('checkoutMsg'),'Pedido guardado en este dispositivo. Se enviará con tu cuenta al recuperar conexión.','notice');return}
-  const ord=await submitPayload(p,requestId,actorId);
-  removePending(requestId);
-  msg($('checkoutMsg'),'Pedido #'+ord.order_number+' creado correctamente.','okmsg');
-  if(window.formaOrderDone)window.formaOrderDone(ord,p);else setTimeout(()=>{closeOv('cartOverlay');showSection('orders')},900);
- }catch(e){
-  if(queued&&e.status>=400&&e.status<500&&session?.user?.id===actorId&&!cart.length){
-   removePending(requestId);cart=submittedCart;STORE.set('forma_cart',cart);renderCart();
-   msg($('checkoutMsg'),/CAJA_(NO_ABIERTA|CERRADA|INVALIDA)/.test(String(e?.message||e))?serverText(e)+'. El carrito se conserva.':/STOCK_INSUFICIENTE/.test(String(e?.message||e))?'No hay stock suficiente: '+((()=>{try{return JSON.parse(e.message).message}catch{return String(e.message)}})()).replace(/^STOCK_INSUFICIENTE:\s*/,'')+'. El carrito se conserva.':'El servidor no aceptó el pedido. El carrito se conserva: revisá los datos y los precios antes de enviarlo nuevamente.','err');
-  }else if(queued){
-   const queue=STORE.get('forma_pending_orders',[]),entry=queue.find(x=>x.id===requestId);
-   if(entry){entry.last_error=isNetworkFailure(e)?null:pendingError(e);try{STORE.set('forma_pending_orders',queue)}catch{}}
-   msg($('checkoutMsg'),isNetworkFailure(e)?'Pedido guardado localmente. Reintentá sincronizar; no lo cargues otra vez.':pendingError(e),'notice');
-  }else msg($('checkoutMsg'),'No se pudo guardar en este dispositivo. El carrito se conserva; liberá espacio antes de continuar.','err');
- }finally{$('createOrderBtn').disabled=false;network()}
+  const r=await submitOrder(p,()=>{cart=[];STORE.set('forma_cart',cart);renderCart();if($('urgentCheck'))$('urgentCheck').checked=false},()=>!cart.length);
+  if(r.state==='sent'){msg($('checkoutMsg'),'Pedido #'+r.ord.order_number+' creado correctamente.','okmsg');
+   if(window.formaOrderDone)window.formaOrderDone(r.ord,p);else setTimeout(()=>{closeOv('cartOverlay');showSection('orders')},900)}
+  else if(r.state==='rejected'){cart=submittedCart;STORE.set('forma_cart',cart);renderCart();msg($('checkoutMsg'),r.text+' El carrito se conserva.','err')}
+  else msg($('checkoutMsg'),r.text,r.state==='queued'?'notice':'err');
+ }finally{$('createOrderBtn').disabled=false}
 }
 let syncingPending=false;
 async function syncPending(){

@@ -5,8 +5,10 @@
 const $o=id=>document.getElementById(id);
 const fecha=s=>new Date(s||Date.now()).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
 const KEYLABEL={faz:'Faz',color:'Color',tamano:'Tamaño',tipo:'Tipo',formato:'Formato',gramaje:'Gramaje',distancia:'Distancia',cantidad:'Unidades',hojas:'Hojas',
- archivos:'Archivos',paginas_por_archivo:'Páginas por archivo',juegos:'Juegos',caras:'Caras',hojas_fisicas:'Hojas físicas',documento_continuo:'Documento continuo',stickers_por_plancha:'Stickers por plancha'};
-function confText(c){return Object.entries(c||{}).filter(([,v])=>v!==null&&v!==''&&v!==undefined).map(([k,v])=>(KEYLABEL[k]||k)+': '+v).join(' · ')}
+ archivos:'Archivos',paginas_por_archivo:'Páginas por archivo',juegos:'Juegos',caras:'Caras',hojas_fisicas:'Hojas físicas',documento_continuo:'Documento continuo',stickers_por_plancha:'Stickers por plancha',
+ trabajo:'Trabajo',parte:'Parte',copias:'Copias',paginas_por_copia:'Páginas por copia',hojas_por_copia:'Hojas por copia',copia:'Copia'};
+// Las claves que empiezan con «_» son datos internos del puesto de venta (para editar el trabajo): no se imprimen.
+function confText(c){return Object.entries(c||{}).filter(([k,v])=>!k.startsWith('_')&&v!==null&&v!==''&&v!==undefined&&typeof v!=='object').map(([k,v])=>(KEYLABEL[k]||k)+': '+v).join(' · ')}
 window.formaConfText=confText;
 function errText(e){let m=String(e?.message||e);try{m=JSON.parse(m).message||m}catch{}return isNetworkFailure(e)?'Sin conexión.':m.replace(/^[A-Z_]+:\s*/,'')}
 async function rpc(name,body){await ensureSession();return req('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(body||{})})}
@@ -99,8 +101,10 @@ function repeat(o){let added=0;const skipped=[];
 function width(){return STORE.get('forma_ticket_width',80)}
 function printDoc(title,body){const w=window.open('','_blank','width=420,height=640');if(!w){alert('El navegador bloqueó la ventana de impresión. Permití ventanas emergentes para este sitio.');return}
  const mm=width();w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>@page{size:'+mm+'mm auto;margin:3mm}*{box-sizing:border-box}body{width:'+(mm-6)+'mm;margin:0;font:12px/1.35 Arial,Helvetica,sans-serif;color:#000}h1{font-size:16px;margin:0;text-align:center}h2{font-size:22px;margin:4px 0;text-align:center}.c{text-align:center}.r{display:flex;justify-content:space-between;gap:6px}.r b{white-space:nowrap}.l{border-top:1px dashed #000;margin:6px 0}.big{font-size:15px;font-weight:700}.it{margin:5px 0}.sm{font-size:11px}.box{border:1px solid #000;padding:4px;margin:4px 0}.u{font-weight:700;border:2px solid #000;text-align:center;padding:2px}</style></head><body>'+body+'<script>window.onload=()=>{window.print();setTimeout(()=>window.close(),500)}<\/script></body></html>');w.document.close()}
+// Cantidad visible: en los productos que se cobran por medida (espiral, wire-o) la cantidad son las hojas de UN trabajo.
+function qtyText(i){const p=prods.find(x=>x.id===i.product_id);return p&&isMeasure(p)?'1 ('+Number(i.quantity)+' hojas)':String(Number(i.quantity))}
 function ticketHTML(o,items,pays){
- const rows=(items||[]).map(i=>'<div class="it"><div class="r"><span>'+esc(i.product_name)+' × '+Number(i.quantity)+'</span><b>'+(i.is_quote?'A cotizar':money(i.line_total))+'</b></div>'+(confText(i.configuration)?'<div class="sm">'+esc(confText(i.configuration))+'</div>':'')+'</div>').join('');
+ const rows=(items||[]).map(i=>'<div class="it"><div class="r"><span>'+esc(i.product_name)+' × '+esc(qtyText(i))+'</span><b>'+(i.is_quote?'A cotizar':money(i.line_total))+'</b></div>'+(confText(i.configuration)?'<div class="sm">'+esc(confText(i.configuration))+'</div>':'')+'</div>').join('');
  const p=(pays||[]).map(x=>'<div class="r sm"><span>'+esc(x.payment_methods?.name||x.method||'Pago')+(x.paid_at?' · '+fecha(x.paid_at):'')+'</span><b>'+money(x.amount)+'</b></div>').join('');
  return '<h1>SOMOS FORMA</h1><div class="c sm">'+fecha(o.created_at)+'</div><div class="l"></div><div class="big">Pedido #'+esc(o.order_number)+'</div><div>Cliente: '+esc(o.customers?.full_name||'')+'</div>'+(o.customers?.phone?'<div class="sm">Tel.: '+esc(o.customers.phone)+'</div>':'')+
   '<div class="l"></div>'+rows+'<div class="l"></div>'+(Number(o.delivery_amount)>0?'<div class="r"><span>Envío</span><b>'+money(o.delivery_amount)+'</b></div>':'')+(Number(o.surcharge_amount)>0?'<div class="r"><span>Recargo cuotas</span><b>'+money(o.surcharge_amount)+'</b></div>':'')+
@@ -108,7 +112,7 @@ function ticketHTML(o,items,pays){
   '<div class="l"></div><div class="c sm">Estado: '+esc(String(o.status||'').replaceAll('_',' '))+(o.status==='presupuesto'?' · No es comprobante de pago':'')+'</div><div class="c sm">Gracias por elegirnos</div>'}
 function workOrderHTML(o,items){
  const ent=o.delivery_type==='delivery'?'ENVÍO'+(o.customers?.address?' · '+esc(o.customers.address):''):o.delivery_type?'RETIRO EN EL LOCAL':'';
- const rows=(items||[]).map((i,n)=>'<div class="box"><div class="big">'+(n+1)+'. '+esc(i.product_name)+'</div><div class="r"><span>Cantidad</span><b>'+Number(i.quantity)+'</b></div>'+(i.product_code?'<div class="sm">Código '+esc(i.product_code)+'</div>':'')+(confText(i.configuration)?'<div>'+esc(confText(i.configuration))+'</div>':'')+(i.notes?'<div><b>Indicaciones:</b> '+esc(i.notes)+'</div>':'')+'</div>').join('');
+ const rows=(items||[]).map((i,n)=>'<div class="box"><div class="big">'+(n+1)+'. '+esc(i.product_name)+'</div><div class="r"><span>Cantidad</span><b>'+esc(qtyText(i))+'</b></div>'+(i.product_code?'<div class="sm">Código '+esc(i.product_code)+'</div>':'')+(confText(i.configuration)?'<div>'+esc(confText(i.configuration))+'</div>':'')+(i.notes?'<div><b>Indicaciones:</b> '+esc(i.notes)+'</div>':'')+'</div>').join('');
  return '<div class="c sm">SOMOS FORMA · ORDEN DE PRODUCCIÓN</div><h2>#'+esc(o.order_number)+'</h2>'+(o.urgent||String(o.notes||'').includes('[URGENTE]')?'<div class="u">URGENTE</div>':'')+
   '<div class="big">'+esc(o.customers?.full_name||'')+'</div>'+(o.customers?.phone?'<div>'+esc(o.customers.phone)+'</div>':'')+'<div class="sm">Ingreso: '+fecha(o.created_at)+'</div>'+(ent?'<div><b>'+ent+'</b></div>':'')+
   '<div class="l"></div>'+rows+(o.notes?'<div class="l"></div><div><b>Observaciones:</b> '+esc(String(o.notes).replace('[URGENTE]','').trim())+'</div>':'')+

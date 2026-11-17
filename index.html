@@ -111,6 +111,61 @@ h1,h2,h3{letter-spacing:-.01em}
 .uxWarn{background:#fff0f0}.uxCfg{margin-top:24px}
 @media(max-width:640px){.uxTiles{grid-template-columns:1fr 1fr}.uxPayRow{grid-template-columns:1fr 110px 36px}}.ctVar{display:grid;grid-template-columns:110px 1fr 1.6fr 90px 70px 70px 40px 90px;gap:6px;align-items:center;margin:4px 0}.ctVar input{padding:8px;border:1px solid var(--l);border-radius:10px;min-width:0}.ctHead{font-size:11px;font-weight:800;color:var(--m)}@media(max-width:900px){.ctVar{grid-template-columns:1fr 1fr}}
 .uxStock{display:inline-block;margin:0 0 6px;padding:3px 8px;border-radius:999px;background:#eef8f1;color:var(--ok);font-size:11px;font-weight:800}.uxStock.none{background:#fff0f0;color:var(--bad)}
+/* Puesto de venta (pos.js): búsqueda y pedido a la vista al mismo tiempo */
+#homeSection.posOn>:not(#posApp){display:none!important}.posTop .uxCfg{font-size:12px}.posTop .uxCfg[open]{flex-basis:100%;order:9}
+#posApp{display:flex;flex-direction:column;gap:10px;font-size:14px}
+.posTop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.posSp{flex:1}
+.posModes{display:flex;border:1px solid var(--l);border-radius:12px;overflow:hidden;background:#fff}.posModes button{border:0;background:#fff;padding:9px 16px;font-weight:800;color:var(--m)}
+.posModes button.on.venta{background:var(--p);color:#fff}.posModes button.on.pres{background:var(--blue);color:#fff}
+.posTb{padding:8px 12px}.posPill{border:1px solid var(--l);border-radius:999px;padding:6px 10px;font-weight:800;font-size:12px;background:#fff}.posPill.ok{color:var(--ok);border-color:#bfe3cb;background:#eef8f1}.posPill.bad{color:var(--bad);border-color:#f2c4c4;background:#fff4f4;cursor:pointer}
+.posMain{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:12px;min-height:0}
+.posLeft,.posRight{background:#fff;border:1px solid var(--l);border-radius:16px;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.posSearchBar{padding:10px 12px;border-bottom:1px solid var(--l)}.posSearch{display:flex;align-items:center;gap:8px;border:2px solid var(--p);border-radius:12px;padding:0 10px;background:#fff}.posSearch input{flex:1;border:0;outline:0;padding:11px 4px;font-size:17px;min-width:0;background:transparent}
+.posHint,.posUnit{font-size:12px;color:var(--m)}.posHint{margin-top:5px}
+.posFreq{display:flex;gap:6px;flex-wrap:wrap;padding:7px 12px;border-bottom:1px solid var(--l)}.posLbl{font-size:11px;font-weight:800;color:var(--m);align-self:center;margin-right:2px}.posFq{border:1px solid var(--l);background:#fff;border-radius:8px;padding:5px 9px;font-weight:700;font-size:13px}
+.posChips{display:flex;gap:6px;overflow-x:auto;padding:7px 12px;border-bottom:1px solid var(--l);white-space:nowrap;scrollbar-width:thin}.posChip{border:1px solid var(--l);background:#fff;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700;color:var(--m)}.posChip.on{background:var(--k);color:#fff;border-color:var(--k)}
+.posResults{overflow:auto;flex:1;min-height:0}.posResults table{width:100%;border-collapse:collapse}.posResults th{position:sticky;top:0;background:#faf8f9;text-align:left;font-size:11px;color:var(--m);font-weight:800;padding:6px 8px;border-bottom:1px solid var(--l);z-index:1}
+.posResults td{padding:7px 8px;border-bottom:1px solid #f0ebee;vertical-align:middle}tr.posRow{cursor:pointer}tr.posRow:hover{background:#fbf9fa}tr.posRow.sel{background:#FFF6C7}
+.posCode{font-family:Consolas,monospace;font-size:12px;color:var(--m)}.posNum{text-align:right;white-space:nowrap}
+.posStk{font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;background:#eef8f1;color:var(--ok);white-space:nowrap}.posStk.low{background:#fff4d6;color:#8a5a00}.posStk.none{background:#fff0f0;color:var(--bad)}
+.posAct{font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px;white-space:nowrap}.posAct.dir{background:#eef8f1;color:var(--ok)}.posAct.cfg{background:#fff6c7;color:#7a5800}.posAct.quo{background:#eef1ff;color:var(--blue)}
+.posAdd{border:0;background:var(--p);color:#fff;border-radius:8px;min-width:30px;height:30px;font-weight:900}
+.posCfg{border-bottom:3px solid var(--y);background:#fffdf3;padding:12px;display:grid;gap:10px;max-height:56vh;overflow:auto}.posCfg h3{margin:0;font-size:15px}
+.posCfgRow{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.posBetween{justify-content:space-between;align-items:center}.posGrow{flex:1}
+.posF{display:flex;flex-direction:column;gap:3px}.posF label{font-size:11px;font-weight:800;color:var(--m)}.posF input,.posF select,.posF textarea{border:1px solid var(--l);border-radius:8px;padding:7px 8px;background:#fff;min-width:70px;font:inherit}.posF input[type=number]{width:96px}.posFixed{padding:7px 0}
+.posSeg{display:flex;flex-wrap:wrap;border:1px solid var(--l);border-radius:8px;overflow:hidden;background:#fff}.posSeg button{border:0;border-right:1px solid var(--l);background:#fff;padding:7px 10px;font-weight:700}.posSeg button:last-child{border-right:0}.posSeg button.on{background:var(--k);color:#fff}
+.posFiles{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.posFile{display:flex;align-items:center;gap:4px;border:1px solid var(--l);border-radius:8px;padding:3px 6px;background:#fff}.posFile input{width:58px!important;border:0!important;outline:0;text-align:right;padding:4px!important}
+.posCheck{font-size:13px!important;color:var(--k)!important;font-weight:600!important;text-transform:none}
+.posCalc{font-size:13px;background:#fff;border:1px dashed var(--l);border-radius:8px;padding:8px;line-height:1.5;flex:1;min-width:240px}
+.posSmallBtn{padding:6px 10px;font-size:13px;border-radius:9px}.posX{border:0;background:transparent;color:var(--m);font-size:15px;cursor:pointer}.posX.sm{font-size:12px}.posX:disabled{opacity:.3}
+.posCHead{padding:10px 12px;border-bottom:1px solid var(--l);display:flex;justify-content:space-between;align-items:center}.posCHead h2{margin:0;font-size:16px}
+.posTag{font-size:11px;font-weight:900;padding:3px 8px;border-radius:6px;color:#fff;background:var(--p);vertical-align:middle}.posTag.pres{background:var(--blue)}
+.posCart{flex:1;overflow:auto;min-height:60px}
+.posLine{padding:8px 12px;border-bottom:1px solid #f0ebee}.posTop1{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.posNm{font-weight:700}.posDet{font-size:11px;color:var(--m);margin-top:2px}
+.posBot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:4px}.posBot .posNum{white-space:normal;margin-left:auto}.posBot .posNum b{white-space:nowrap}.posLine.child{padding-left:24px;background:#fcfbfc}.posLine.child .posNm{font-weight:600;font-size:13px}
+.posQty{display:flex;align-items:center;gap:4px}.posQty button{width:26px;height:26px;border:1px solid var(--l);background:#fff;border-radius:6px;font-weight:900}.posQty input{width:48px;text-align:center;border:1px solid var(--l);border-radius:6px;padding:3px}
+.posLnk{border:0;background:transparent;color:var(--blue);font-weight:800;font-size:12px;padding:0 4px;cursor:pointer}
+.posOk,.posWait,.posWarn,.posBad{font-size:11px;font-weight:800;margin-top:2px}.posOk{color:var(--ok)}.posWait{color:var(--m)}.posWarn{color:#8a5a00}.posBad{color:var(--bad)}
+.posEmpty{padding:24px 14px;text-align:center;color:var(--m)}
+.posKind{margin:0;padding:8px 12px;font-size:12px;border-top:1px solid var(--l)}.posKind.dir{background:#eef8f1;color:var(--ok)}.posKind.prod{background:#fff6c7;color:#6b4e00}.posKind.pres{background:#eef1ff;color:var(--blue)}
+.posCust{padding:8px 12px;border-top:1px solid var(--l);display:grid;grid-template-columns:1fr 140px;gap:6px}.posCust input{border:1px solid var(--l);border-radius:8px;padding:8px;min-width:0}
+.posCustRes{grid-column:1/-1;display:flex;flex-direction:column;gap:4px}.posCustRow{text-align:left;border:1px solid var(--l);background:#fafaf8;border-radius:8px;padding:6px 8px}
+.posMore{padding:6px 12px;border-top:1px solid var(--l);font-size:13px}.posMore summary{cursor:pointer;color:var(--m);font-weight:700}.posMoreBody{display:grid;gap:6px;margin-top:6px}.posMoreBody select,.posMoreBody input,.posMoreBody textarea{border:1px solid var(--l);border-radius:8px;padding:7px;font:inherit}
+.posTot{padding:8px 12px;border-top:1px solid var(--l);background:#faf8f9}.posTot .r{display:flex;justify-content:space-between;padding:1px 0}.posTot .big{font-size:22px;font-weight:900}
+.posActs{padding:10px 12px;display:grid;gap:6px;border-top:1px solid var(--l)}.posActs .btn{width:100%;padding:12px;font-size:16px}.posActs .btn.w{padding:8px;font-size:14px}.btn.posBlue{background:var(--blue)}.posActs .btn:disabled{cursor:not-allowed}
+.posOv{z-index:60}.posModal{width:min(600px,100%);background:#fff}.posModal h2{margin:0 0 4px}.posWide{width:100%;margin-top:8px}.posBig{font-size:17px;padding:13px}.posDoneBody{font-size:14px;line-height:1.5}
+.posAmt{display:flex;gap:6px;margin:8px 0}.posAmt .btn{flex:1}
+.posPayGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}.posPm{border:1px solid var(--l);background:#fff;border-radius:10px;padding:10px 4px;font-weight:800;font-size:12px}.posPm.on{border-color:var(--p);background:var(--soft)}
+.posPRow{display:grid;grid-template-columns:1fr 130px 30px;gap:8px;align-items:center;margin:6px 0}.posPRow.posTwo{grid-template-columns:1fr 130px}.posPRow input,.posPRow select{border:1px solid var(--l);border-radius:8px;padding:8px;font:inherit;min-width:0}.posPRow input{text-align:right}
+.posDrawer{position:fixed;top:0;right:0;bottom:0;width:390px;max-width:100%;background:#fff;border-left:1px solid var(--l);z-index:45;padding:14px;overflow:auto;box-shadow:-8px 0 24px #0002}.posDrawer h3{margin:0}
+.posToast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--k);color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;z-index:80;max-width:92vw;text-align:center}.posToast.warn{background:#8a3b00}
+@media(min-width:1100px){#posApp{height:calc(100vh - 110px);min-height:540px}.posMain{flex:1}body.inapp #appView:has(#homeSection.posOn:not(.hide)){padding-bottom:12px}}
+@media(min-width:1100px) and (max-width:1300px){.posMain{grid-template-columns:minmax(0,1fr) 360px}.posHideSm{display:none}}
+@media(max-width:1099px){.posMain{grid-template-columns:1fr}.posResults{max-height:none}.posLeft{min-height:60vh}
+ .posRight{position:fixed;left:0;right:0;bottom:72px;max-height:52px;border-radius:16px 16px 0 0;z-index:35;transition:max-height .2s;box-shadow:0 -10px 30px #0002}
+ .posRight.open{max-height:78vh}.posCHead{cursor:pointer;background:var(--y)}.posCHead:after{content:'▲';font-size:11px;margin-left:8px}.posRight.open .posCHead:after{content:'▼'}
+ #homeSection.posOn{padding-bottom:70px}.posPayGrid{grid-template-columns:repeat(3,1fr)}.posHideSm{display:none}.posDrawer{width:100%}}
+@media(max-width:600px){.posCust{grid-template-columns:1fr}.posResults td,.posResults th{padding:6px 5px}.posCode{display:none}.posResults th:first-child{display:none}.posAct{font-size:10px;white-space:normal;display:inline-block;line-height:1.2}.posResults th:nth-child(5),.posResults td:nth-child(5){padding:6px 2px}.posSearch input{font-size:16px}.posTop{gap:6px}.posModes button{padding:8px 10px}}
 </style>
 </head>
 <body>
@@ -133,10 +188,10 @@ h1,h2,h3{letter-spacing:-.01em}
 <div id="cartOverlay" class="ov"><div class="modal"><div class="mh"><h2>Pedido</h2><button class="x" data-close="cartOverlay">×</button></div><div id="cartItems"></div><div class="two"><div class="field"><label>Cliente *</label><input id="customerName"></div><div class="field"><label>Teléfono</label><input id="customerPhone"></div></div><div class="two"><div class="field"><label>Instagram</label><input id="customerInstagram"></div><div class="field"><label>Email</label><input id="customerEmail"></div></div><div class="field"><label>Dirección</label><input id="customerAddress"></div><div class="two"><div class="field"><label>Entrega</label><select id="deliverySelect"></select></div><div class="field"><label>Medio de pago</label><select id="paymentSelect"></select></div></div><div class="field"><label><input type="checkbox" id="installmentsCheck"> Cuotas (+12%)</label></div><div class="field"><label><input type="checkbox" id="urgentCheck"> Pedido urgente</label><div class="muted">La urgencia queda sujeta a disponibilidad de producción y confirmación de SOMOS FORMA.</div></div><div class="two"><div class="field"><label>Pagado / anticipo</label><input type="number" id="paidAmount" value="0" min="0"></div><div class="field"><label>Estado</label><select id="newOrderStatus"><option value="presupuesto">Presupuesto</option><option value="confirmado">Confirmado</option></select></div></div><div class="field"><label>Observaciones</label><textarea id="notes" rows="3"></textarea></div><div class="sum"><div class="row"><span>Subtotal</span><b id="subtotal">$0</b></div><div class="row"><span>Entrega</span><b id="deliveryValue">$0</b></div><div class="row"><span>Recargo</span><b id="surcharge">$0</b></div><hr><div class="row"><span>Total</span><b id="grandTotal">$0</b></div><div class="row"><span>Pago requerido para producir</span><b id="deposit">$0</b></div></div><div id="quoteWarning" class="notice hide">Incluye productos a cotizar. El total es parcial.</div><button class="btn y" style="width:100%;margin-top:10px" id="createOrderBtn">Crear pedido</button><div id="checkoutMsg"></div></div></div>
 <div id="orderOverlay" class="ov"><div class="modal"><div class="mh"><h2 id="detailTitle">Pedido</h2><button class="x" data-close="orderOverlay">×</button></div><div id="orderDetail"></div></div></div>
 <script src="config.js"></script>
-<script src="app.js?v=20261118-bq-1"></script>
+<script src="app.js?v=20261118-pos-1"></script>
 <script src="dashboard.js?v=20261118-ux-1"></script>
 <script src="quotes.js?v=20261118-ux-1"></script>
-<script src="operacion.js?v=20261118-bq-1"></script>
+<script src="operacion.js?v=20261118-pos-1"></script>
 <script src="inventory.js?v=20261116-st-1"></script>
 <script src="delivery-guard.js?v=20261104-piloto-1"></script>
 <script src="cash.js?v=20261118-cb-1"></script>
@@ -147,4 +202,5 @@ h1,h2,h3{letter-spacing:-.01em}
 <script src="reports.js?v=20261114-q-1"></script>
 <script src="ux.js?v=20261118-bq-1"></script>
 <script src="catalogo.js?v=20261118-ct-1"></script>
+<script src="pos.js?v=20261118-pos-1"></script>
 </body></html>
