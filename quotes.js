@@ -102,7 +102,8 @@ async function pay(q,btn){
  try{await rpc('forma_register_payment',{p_order_id:q.id,p_method_id:method,p_amount:amount,p_request_id:id});STORE.del(key);
   const paid=Number(q.paid_amount)+amount,ready=paid+0.001>=Number(q.deposit_required);await refresh();
   note('Cobro registrado.'+(ready?(q.accepted_at?' El anticipo está completo: ya podés habilitarlo para producción.':' Anticipo completo: registrá la aceptación del cliente para habilitarlo.'):' Falta '+money(Number(q.deposit_required)-paid)+' para el anticipo.'),false)}
- catch(e){note('No se pudo confirmar el cobro: '+errText(e)+'. No lo cargues de nuevo: reintentá para comprobarlo.',true);btn.disabled=false}finally{busy=false}
+ catch(e){if(/CAJA_(NO_ABIERTA|CERRADA)/.test(String(e?.message||e)))STORE.del(key);
+  note('No se pudo registrar el cobro: '+errText(e)+(/CAJA_/.test(String(e?.message||e))?' (Caja → Abrir mi caja).':'. No lo cargues de nuevo: reintentá para comprobarlo.'),true);btn.disabled=false}finally{busy=false}
 }
 async function refresh(){
  const root=$q('quotesSection');if(!root)return;
