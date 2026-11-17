@@ -57,9 +57,11 @@ function saveDrafts(list){const others=STORE.get('forma_drafts',[]).filter(d=>d.
 function saveDraft(){if(!cart.length)return false;const f=readForm();const list=drafts();list.unshift({id:crypto.randomUUID(),actor_id:uid(),saved_at:new Date().toISOString(),cart,form:f,customer:window.formaCustomer||null,
  label:(f.customerName||'Sin cliente')+' · '+money(cart.reduce((s,i)=>s+Number(i.line_total||0),0))});saveDrafts(list.slice(0,30));return true}
 function startNew(){cart=[];STORE.set('forma_cart',cart);renderCart();clearForm();STORE.del('forma_checkout_form');renderDraftCount()}
-function renderDraftCount(){if($o('draftsBtn'))$o('draftsBtn').textContent='Borradores ('+drafts().length+')'}
+function renderDraftCount(){const n=drafts().length;if($o('draftsBtn'))$o('draftsBtn').textContent='Continuar trabajo ('+n+')';window.formaOnDrafts?.(n)}
+window.formaSaveDraft=saveDraft;window.formaStartNew=startNew;window.formaDraftCount=()=>drafts().length;window.formaFocusCode=()=>focusCode();
+window.formaShowDrafts=()=>{const b=$o('draftsBox');if(b)b.classList.add('hide');showDrafts()};
 function showDrafts(){const box=$o('draftsBox');if(!box)return;const list=drafts();box.classList.toggle('hide');if(box.classList.contains('hide'))return;
- box.innerHTML='<b>Borradores guardados en este dispositivo</b>'+(list.length?list.map(d=>'<div class="row draftRow"><span>'+esc(d.label)+'<small class="muted"> · '+fecha(d.saved_at)+' · '+d.cart.length+' producto(s)</small></span><span><button class="btn y" data-dr="'+esc(d.id)+'">Recuperar</button> <button class="btn bad" data-dd="'+esc(d.id)+'">Eliminar</button></span></div>').join(''):'<div class="muted">No hay borradores.</div>');
+ box.innerHTML='<b>Trabajos pausados en este equipo</b><div class="muted">Solo existen en esta computadora. Los presupuestos guardados están en «Presupuestos».</div>'+(list.length?list.map(d=>'<div class="row draftRow"><span>'+esc(d.label)+'<small class="muted"> · '+fecha(d.saved_at)+' · '+d.cart.length+' producto(s)</small></span><span><button class="btn y" data-dr="'+esc(d.id)+'">Recuperar</button> <button class="btn bad" data-dd="'+esc(d.id)+'">Eliminar</button></span></div>').join(''):'<div class="muted">No hay borradores.</div>');
  box.querySelectorAll('[data-dr]').forEach(b=>b.onclick=()=>{const all=drafts(),d=all.find(x=>x.id===b.dataset.dr);if(!d)return;
   if(cart.length)saveDraft();saveDrafts(drafts().filter(x=>x.id!==d.id));cart=d.cart;STORE.set('forma_cart',cart);renderCart();writeForm(d.form);setCustomer(d.customer);box.classList.add('hide');renderDraftCount();openCart()});
  box.querySelectorAll('[data-dd]').forEach(b=>b.onclick=()=>{if(!confirm('¿Eliminar este borrador?'))return;saveDrafts(drafts().filter(x=>x.id!==b.dataset.dd));box.classList.add('hide');showDrafts();renderDraftCount()})}
@@ -131,8 +133,12 @@ window.formaOrderDone=(ord,p)=>{
 function persistForm(){STORE.set('forma_checkout_form',{actor_id:uid(),form:readForm(),customer:window.formaCustomer})}
 function initHome(){const hero=document.querySelector('#homeSection .hero');if(!hero||$o('codeInput'))return;
  const bar=document.createElement('div');bar.className='codeBar';
- bar.innerHTML='<input id="codeInput" placeholder="Código o escáner · Enter" autocomplete="off" spellcheck="false"><button class="btn y" id="codeBtn">Buscar código</button><button class="btn w" id="draftsBtn">Borradores (0)</button><select id="ticketWidth" title="Ancho de la ticketera"><option value="80">Ticket 80 mm</option><option value="58">Ticket 58 mm</option></select><button class="btn w" id="ticketTest">Probar ticketera</button>';
+ bar.innerHTML='<input id="codeInput" placeholder="Código o escáner · Enter" autocomplete="off" spellcheck="false"><button class="btn y" id="codeBtn">Agregar por código</button>';
  hero.appendChild(bar);const extra=document.createElement('div');extra.innerHTML='<div id="opToast" class="opToast hide"></div><div id="draftsBox" class="box hide"></div>';hero.after(extra);
+ // Configuración técnica fuera del flujo comercial: ticketera al pie de la pantalla, plegada.
+ const cfg=document.createElement('details');cfg.className='uxCfg';cfg.innerHTML='<summary class="muted">Configuración de la ticketera</summary><div class="row" style="justify-content:flex-start;gap:8px;margin-top:8px"><select id="ticketWidth" title="Ancho de la ticketera"><option value="80">Ticket 80 mm</option><option value="58">Ticket 58 mm</option></select><button class="btn w" id="ticketTest">Probar ticketera</button></div>';
+ $('homeSection').appendChild(cfg);
+ const dr=document.createElement('button');dr.className='btn w';dr.id='draftsBtn';dr.textContent='Continuar trabajo (0)';bar.appendChild(dr);
  $o('codeInput').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();lookup()}};$o('codeBtn').onclick=lookup;$o('draftsBtn').onclick=showDrafts;
  $o('ticketWidth').value=String(width());$o('ticketWidth').onchange=()=>STORE.set('forma_ticket_width',Number($o('ticketWidth').value));$o('ticketTest').onclick=printTest;renderDraftCount()}
 function initCart(){const name=$('customerName');if(!name||$o('custSearch'))return;const row=name.closest('.two');
@@ -150,7 +156,7 @@ function initCart(){const name=$('customerName');if(!name||$o('custSearch'))retu
  payAll.onclick=()=>{paid.value=String(nums().tot);paid.dispatchEvent(new Event('input'))};
  paid.addEventListener('input',()=>{const n=nums(),q=cart.some(i=>i.is_quote);$('newOrderStatus').value=!q&&n.tot>0&&n.paid+0.001>=n.dep?'confirmado':'presupuesto'});
  const btn=$('createOrderBtn'),save=document.createElement('button');save.className='btn w';save.style.cssText='width:100%;margin-top:8px';save.id='saveDraftBtn';save.textContent='Guardar borrador y atender a otro cliente';btn.after(save);
- save.onclick=()=>{if(!saveDraft())return msg($('checkoutMsg'),'No hay productos para guardar.','err');startNew();closeOv('cartOverlay');showSection('home');toast('Borrador guardado. Podés recuperarlo desde «Borradores».');focusCode()};
+ save.onclick=()=>{if(!saveDraft())return msg($('checkoutMsg'),'No hay productos para guardar.','err');startNew();closeOv('cartOverlay');showSection('home');toast('Trabajo pausado. Lo retomás desde «Continuar trabajo».');focusCode()};
  document.querySelectorAll('#cartOverlay input,#cartOverlay select,#cartOverlay textarea').forEach(x=>x.addEventListener('input',persistForm));
  const saved=STORE.get('forma_checkout_form');if(saved&&saved.actor_id===uid()){writeForm(saved.form);setCustomer(saved.customer)}}
 function initAdmin(){const tabs=document.querySelector('#adminSection .tabs');if(!tabs||$o('adminCodesTab'))return;

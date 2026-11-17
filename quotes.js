@@ -55,15 +55,16 @@ function render(){
   .map(([k,t,n])=>'<button class="tab '+(filter===k?'on':'')+'" data-qf="'+k+'">'+esc(t)+' ('+n+')</button>').join('')+'</div>';
  const admin=profile?.role==='admin'?'<span class="quoteValidity">Validez <input id="quoteHours" type="number" min="1" max="720" value="'+Number(data?.hours||48)+'"> h <button class="btn w" id="quoteHoursSave">Guardar</button></span>':
   '<span class="muted">Validez: '+Number(data?.hours||48)+' h</span>';
- root.innerHTML='<div class="row" style="flex-wrap:wrap;gap:8px"><h2>Presupuestos</h2><div class="actions">'+admin+'<button class="btn w" id="quotesRefresh">Actualizar</button></div></div>'+
-  '<div class="muted">Las consultas cotizadas esperan acá. No son ventas, no tocan la caja ni entran a producción hasta registrar el cobro verificado del anticipo.</div>'+
+ root.innerHTML='<div class="row" style="flex-wrap:wrap;gap:8px"><h2>Presupuestos</h2><div class="actions"><button class="btn y" id="quotesNew">+ Nuevo presupuesto</button>'+admin+'<button class="btn w" id="quotesRefresh">Actualizar</button></div></div>'+
+  '<div class="muted">Las consultas cotizadas esperan acá. No son ventas, no tocan la caja ni entran a producción hasta registrar el cobro verificado de la seña.</div>'+
   '<div class="search" style="margin:10px 0"><input id="quotesSearch" placeholder="Buscar por nombre o teléfono" value="'+esc(term)+'"></div>'+
   '<div class="tabs"><button class="tab '+(!archived?'on':'')+'" data-qarch="0">Pendientes ('+Number(data?.counts?.open||0)+')</button><button class="tab '+(archived?'on':'')+'" data-qarch="1">Archivados ('+Number(data?.counts?.archived||0)+')</button></div>'+
-  chips+'<div id="quotesMsg"></div>'+(list.length?list.map(card).join(''):'<div class="notice">'+(term?'Sin resultados para la búsqueda.':archived?'No hay presupuestos archivados.':'No hay presupuestos pendientes. Se crean desde Nueva venta eligiendo «Presupuesto».')+'</div>');
+  chips+'<div id="quotesMsg"></div>'+(list.length?list.map(card).join(''):'<div class="notice">'+(term?'Sin resultados para la búsqueda.':archived?'No hay presupuestos archivados.':'No hay presupuestos pendientes. Tocá «+ Nuevo presupuesto» para cotizar una consulta.')+'</div>');
  bind(root);
 }
 function bind(root){
  $q('quotesRefresh').onclick=refresh;
+ $q('quotesNew').onclick=()=>window.formaStart?.('presupuesto');
  const s=$q('quotesSearch');s.oninput=()=>{term=s.value;clearTimeout(timer);timer=setTimeout(()=>refresh().then(()=>{const n=$q('quotesSearch');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}}),350)};
  if($q('quoteHoursSave'))$q('quoteHoursSave').onclick=async()=>{const h=Number($q('quoteHours').value);
   try{await rpc('forma_admin_set_quote_validity',{p_hours:h});await refresh();note('Validez actualizada a '+h+' horas para los próximos envíos.')}catch(e){note(errText(e),true)}};

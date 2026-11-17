@@ -91,7 +91,25 @@ h1,h2,h3{letter-spacing:-.01em}
 .histRow{border-top:1px solid #eee;padding:6px 0}#custMore{margin:6px 0 10px}#custMore summary{cursor:pointer;padding:6px 0}
 #payAllBtn{margin-top:6px;width:100%}.printCalc .muted{margin-top:4px}
 @media(max-width:600px){.three{grid-template-columns:1fr 1fr}}
-</style>
+/* UX1: recorridos por tarea */
+.uxTiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:0 0 16px}
+.uxTile{display:flex;flex-direction:column;gap:6px;text-align:left;border:1px solid var(--l);background:#fff;border-radius:18px;padding:16px;color:var(--k);box-shadow:0 6px 18px #0000000a}
+.uxTile b{font-size:18px}.uxTile span{font-size:12px;color:var(--m)}.uxTile.main{background:var(--p);border-color:var(--p);color:#fff}.uxTile.main span{color:#ffe3ef}
+.uxTile:hover,.uxTile:focus-visible{outline:3px solid var(--y);outline-offset:1px}
+.uxModeBar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:-6px 0 12px}.uxModeBar .btn{padding:8px 12px}
+.uxPill{background:var(--y);color:#111;border-radius:999px;padding:6px 12px;font-weight:900;font-size:12px;text-transform:uppercase}
+.uxFavs{margin:14px 0 4px}.uxRowLabel{font-size:12px;font-weight:800;color:var(--m);margin:8px 0 6px}
+.uxQuickRow{display:flex;gap:8px;flex-wrap:wrap}.uxQuick{border:1px solid var(--l);background:#fff;border-radius:12px;padding:9px 12px;font-weight:700}
+.uxQuick:hover{border-color:var(--p)}.uxCats{margin:6px 0}.uxCats summary,.uxMore summary,.uxCfg summary{cursor:pointer;font-weight:800;padding:8px 0}
+.uxStar{border:0;background:transparent;font-size:20px;line-height:1;padding:0 6px 0 0;color:#b5aab0}.uxStar.on{color:#e0a800}
+.uxMore{background:#fff;border:1px solid var(--l);border-radius:14px;padding:4px 12px;margin:8px 0}
+.uxPayBox{margin-top:10px}.uxPayRow{display:grid;grid-template-columns:1fr 150px 36px;gap:8px;margin:8px 0}.uxPayRow input,.uxPayRow select{padding:11px;border:1px solid var(--l);border-radius:12px;background:#fff}
+.uxNext{font-size:12px;margin-top:4px;color:var(--k)}.uxNext.warn{color:#9a1b1b}
+.uxNextBox{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#eef8f1;border:1px solid #bfe3cb;border-radius:14px;padding:12px;margin-bottom:12px}
+.uxNextBox.warn{background:#fff0f0;border-color:#f3c2c2}
+.uxHint{background:#fff;border:1px dashed var(--l);border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:13px;color:var(--m)}
+.uxWarn{background:#fff0f0}.uxCfg{margin-top:24px}
+@media(max-width:640px){.uxTiles{grid-template-columns:1fr 1fr}.uxPayRow{grid-template-columns:1fr 110px 36px}}</style>
 </head>
 <body>
 <div id="loginView" class="wrap"><div class="login"><div class="brand"><img src="logo.png" alt="FORMA"><div><b>SOMOS FORMA</b><div class="muted">Sistema comercial</div></div></div><div id="loginForm"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username"></div><div class="field"><label>Contraseña</label><input id="password" type="password" autocomplete="current-password"></div><button class="btn y" style="width:100%" id="loginBtn">Ingresar</button><button class="btn w" style="width:100%;margin-top:8px" id="forgotBtn" type="button">Olvidé mi contraseña</button></div><div id="forgotForm" class="hide"><h3>Recuperar contraseña</h3><p class="muted">Ingresá el email de tu cuenta. Te enviaremos un enlace para crear una contraseña nueva.</p><div class="field"><label>Email</label><input id="forgotEmail" type="email" autocomplete="username"></div><button class="btn y" style="width:100%" id="forgotSendBtn" type="button">Enviar enlace</button><button class="btn w" style="width:100%;margin-top:8px" id="forgotBackBtn" type="button">Volver a ingresar</button></div><div id="resetForm" class="hide"><h3>Crear contraseña nueva</h3><p class="muted">Usá al menos 12 caracteres. No la compartas con nadie.</p><div class="field"><label>Contraseña nueva</label><input id="newPass" type="password" autocomplete="new-password"></div><div class="field"><label>Repetir contraseña nueva</label><input id="newPass2" type="password" autocomplete="new-password"></div><button class="btn y" style="width:100%" id="resetSaveBtn" type="button">Guardar contraseña nueva</button></div><div id="loginMsg"></div></div></div>
@@ -113,10 +131,10 @@ h1,h2,h3{letter-spacing:-.01em}
 <div id="cartOverlay" class="ov"><div class="modal"><div class="mh"><h2>Pedido</h2><button class="x" data-close="cartOverlay">×</button></div><div id="cartItems"></div><div class="two"><div class="field"><label>Cliente *</label><input id="customerName"></div><div class="field"><label>Teléfono</label><input id="customerPhone"></div></div><div class="two"><div class="field"><label>Instagram</label><input id="customerInstagram"></div><div class="field"><label>Email</label><input id="customerEmail"></div></div><div class="field"><label>Dirección</label><input id="customerAddress"></div><div class="two"><div class="field"><label>Entrega</label><select id="deliverySelect"></select></div><div class="field"><label>Medio de pago</label><select id="paymentSelect"></select></div></div><div class="field"><label><input type="checkbox" id="installmentsCheck"> Cuotas (+12%)</label></div><div class="field"><label><input type="checkbox" id="urgentCheck"> Pedido urgente</label><div class="muted">La urgencia queda sujeta a disponibilidad de producción y confirmación de SOMOS FORMA.</div></div><div class="two"><div class="field"><label>Pagado / anticipo</label><input type="number" id="paidAmount" value="0" min="0"></div><div class="field"><label>Estado</label><select id="newOrderStatus"><option value="presupuesto">Presupuesto</option><option value="confirmado">Confirmado</option></select></div></div><div class="field"><label>Observaciones</label><textarea id="notes" rows="3"></textarea></div><div class="sum"><div class="row"><span>Subtotal</span><b id="subtotal">$0</b></div><div class="row"><span>Entrega</span><b id="deliveryValue">$0</b></div><div class="row"><span>Recargo</span><b id="surcharge">$0</b></div><hr><div class="row"><span>Total</span><b id="grandTotal">$0</b></div><div class="row"><span>Pago requerido para producir</span><b id="deposit">$0</b></div></div><div id="quoteWarning" class="notice hide">Incluye productos a cotizar. El total es parcial.</div><button class="btn y" style="width:100%;margin-top:10px" id="createOrderBtn">Crear pedido</button><div id="checkoutMsg"></div></div></div>
 <div id="orderOverlay" class="ov"><div class="modal"><div class="mh"><h2 id="detailTitle">Pedido</h2><button class="x" data-close="orderOverlay">×</button></div><div id="orderDetail"></div></div></div>
 <script src="config.js"></script>
-<script src="app.js?v=20261118-cb-1"></script>
-<script src="dashboard.js?v=20261114-q-1"></script>
-<script src="quotes.js?v=20261118-cb-1"></script>
-<script src="operacion.js?v=20261117-pa-1"></script>
+<script src="app.js?v=20261118-ux-1"></script>
+<script src="dashboard.js?v=20261118-ux-1"></script>
+<script src="quotes.js?v=20261118-ux-1"></script>
+<script src="operacion.js?v=20261118-ux-1"></script>
 <script src="inventory.js?v=20261116-st-1"></script>
 <script src="delivery-guard.js?v=20261104-piloto-1"></script>
 <script src="cash.js?v=20261118-cb-1"></script>
@@ -125,4 +143,5 @@ h1,h2,h3{letter-spacing:-.01em}
 <script src="delivery.js?v=20261104-piloto-1"></script>
 <script src="representatives.js?v=20261104-piloto-1"></script>
 <script src="reports.js?v=20261114-q-1"></script>
+<script src="ux.js?v=20261118-ux-1"></script>
 </body></html>
