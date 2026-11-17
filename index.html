@@ -109,7 +109,8 @@ h1,h2,h3{letter-spacing:-.01em}
 .uxNextBox.warn{background:#fff0f0;border-color:#f3c2c2}
 .uxHint{background:#fff;border:1px dashed var(--l);border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:13px;color:var(--m)}
 .uxWarn{background:#fff0f0}.uxCfg{margin-top:24px}
-@media(max-width:640px){.uxTiles{grid-template-columns:1fr 1fr}.uxPayRow{grid-template-columns:1fr 110px 36px}}</style>
+@media(max-width:640px){.uxTiles{grid-template-columns:1fr 1fr}.uxPayRow{grid-template-columns:1fr 110px 36px}}.ctVar{display:grid;grid-template-columns:110px 1fr 1.6fr 90px 70px 70px 40px 90px;gap:6px;align-items:center;margin:4px 0}.ctVar input{padding:8px;border:1px solid var(--l);border-radius:10px;min-width:0}.ctHead{font-size:11px;font-weight:800;color:var(--m)}@media(max-width:900px){.ctVar{grid-template-columns:1fr 1fr}}
+</style>
 </head>
 <body>
 <div id="loginView" class="wrap"><div class="login"><div class="brand"><img src="logo.png" alt="FORMA"><div><b>SOMOS FORMA</b><div class="muted">Sistema comercial</div></div></div><div id="loginForm"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username"></div><div class="field"><label>Contraseña</label><input id="password" type="password" autocomplete="current-password"></div><button class="btn y" style="width:100%" id="loginBtn">Ingresar</button><button class="btn w" style="width:100%;margin-top:8px" id="forgotBtn" type="button">Olvidé mi contraseña</button></div><div id="forgotForm" class="hide"><h3>Recuperar contraseña</h3><p class="muted">Ingresá el email de tu cuenta. Te enviaremos un enlace para crear una contraseña nueva.</p><div class="field"><label>Email</label><input id="forgotEmail" type="email" autocomplete="username"></div><button class="btn y" style="width:100%" id="forgotSendBtn" type="button">Enviar enlace</button><button class="btn w" style="width:100%;margin-top:8px" id="forgotBackBtn" type="button">Volver a ingresar</button></div><div id="resetForm" class="hide"><h3>Crear contraseña nueva</h3><p class="muted">Usá al menos 12 caracteres. No la compartas con nadie.</p><div class="field"><label>Contraseña nueva</label><input id="newPass" type="password" autocomplete="new-password"></div><div class="field"><label>Repetir contraseña nueva</label><input id="newPass2" type="password" autocomplete="new-password"></div><button class="btn y" style="width:100%" id="resetSaveBtn" type="button">Guardar contraseña nueva</button></div><div id="loginMsg"></div></div></div>
@@ -144,4 +145,5 @@ h1,h2,h3{letter-spacing:-.01em}
 <script src="representatives.js?v=20261104-piloto-1"></script>
 <script src="reports.js?v=20261114-q-1"></script>
 <script src="ux.js?v=20261118-pm-1"></script>
+<script src="catalogo.js?v=20261118-ct-1"></script>
 </body></html>
