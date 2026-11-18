@@ -40,6 +40,17 @@ Ninguna de las dos migraciones cambia precios, la política de anticipo, la caja
    - una venta directa, solo si ya hay un artículo físico real con stock cargado.
 8. **Prueba guiada con Vani** con `docs/prototipos/PRUEBA_GUIADA_POS_V1.md`, ahora sobre el sistema real.
 
+## Ejecución autorizada (17/11, modo lanzamiento)
+
+`C:\FORMA\operacion\28_lanzamiento_fase1.ps1` encadena estos pasos y cada uno se detiene si el anterior falló:
+
+1. `14` respaldo y restauración.
+2. `26_aplicar_nucleo_comercial.ps1` (controles en `aplicar_nucleo_comercial.sql`).
+3. `7` push sin forzar, esperando `d00d3fa`. Solo corre si las migraciones se confirmaron.
+4. `27_e2e_forma_pruebas.ps1`: los casos del puesto contra el servidor real, con usuarios y artículos «PRUEBA E2E» en una transacción **revertida**.
+
+La sesión con Vani sigue `docs/PRUEBA_VANI_V1.md`.
+
 ## Antes de la prueba con Vani (datos, decisión del negocio)
 
 - **Venta directa:** requiere al menos un artículo de librería marcado como «Artículo físico con stock», con stock inicial y vínculo de inventario. Hoy no hay ninguno en el catálogo real, y el stock inicial no se inventa.
