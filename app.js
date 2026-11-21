@@ -247,8 +247,9 @@ $('createOrderBtn').onclick=async()=>{
  // Cobro combinado (Venta rápida): cada medio con su importe; la suma es lo pagado.
  const parts=window.formaPayParts?.();if(Number(p.order.paid_amount)>0&&parts&&parts.length>1)p.payments=parts;
  if(Number(p.order.paid_amount)>0&&!(p.payments||[{payment_method_id:p.payment_method_id,amount:Number(p.order.paid_amount)}]).every(x=>confirmVerified(x.payment_method_id,Number(x.amount))))return msg($('checkoutMsg'),'Cobro no registrado. Si la transferencia no se acreditó, guardá el pedido sin cobrar y cobralo al verificarla.','err');
- const block=await prepareCollection(p);if(block)return msg($('checkoutMsg'),block,'err');
+ // El botón se bloquea ANTES de consultar la caja: un segundo clic durante la consulta generaría otro pedido y otro cobro.
  $('createOrderBtn').disabled=true;
+ const block=await prepareCollection(p);if(block){$('createOrderBtn').disabled=false;return msg($('checkoutMsg'),block,'err')}
  try{
   const r=await submitOrder(p,()=>{cart=[];STORE.set('forma_cart',cart);renderCart();if($('urgentCheck'))$('urgentCheck').checked=false},()=>!cart.length);
   if(r.state==='sent'){msg($('checkoutMsg'),'Pedido #'+r.ord.order_number+' creado correctamente.','okmsg');

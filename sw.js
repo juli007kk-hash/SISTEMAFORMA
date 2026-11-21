@@ -1,5 +1,5 @@
 // FORMA PWA — cache exclusivo de recursos públicos. Nunca cachear API, sesiones ni pagos.
-const CACHE='forma-staging-v19-20261121-tr';
+const CACHE='forma-staging-v20-20261121-dc';
 const STATIC=['./','./index.html','./app.js','./dashboard.js','./inventory.js','./config.js','./cliente.html','./cliente.js','./manifest.json','./icon.svg','./icon-192.png','./icon-512.png','./logo.png'];
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{

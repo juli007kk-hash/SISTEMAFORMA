@@ -330,7 +330,7 @@ function go(){if(!cart.length||busy)return;const k=opKind(),t=totals();
  if(k==='pres'){if(!(st.customer.full_name||'').trim()||!(st.customer.phone||'').trim()){toast('Para guardar el presupuesto faltan el nombre y el teléfono del cliente.',true);($p('posName').value.trim()?$p('posTel'):$p('posName')).focus();return}
   return send(payload('presupuesto',0,[]),k,{parts:[]})}
  if(t.quote)return;openPay(k,t)}
-function openPay(k,t){const cash=methods.find(m=>m.code==='cash')||methods[0],min=k==='dir'?t.tot:t.dep,collect=canCollect();let parts=[{m:cash?.id,a:t.tot}],shift='?',err='',recv='';
+function openPay(k,t){const cash=methods.find(m=>m.code==='cash')||methods[0],min=k==='dir'?t.tot:t.dep,collect=canCollect();let parts=[{m:cash?.id,a:t.tot}],shift='?',err='',recv='',paying=false;
  const ov=document.createElement('div');ov.className='ov open posOv';ov.id='posPayOv';document.body.appendChild(ov);
  const mname=id=>methods.find(m=>m.id===id)?.name||'Medio',needsVer=id=>['transfer','qr'].includes(methods.find(m=>m.id===id)?.code);
  const draw=()=>{const paid=r2(parts.reduce((s,x)=>s+Number(x.a||0),0)),cashIn=parts.filter(x=>methods.find(m=>m.id===x.m)?.code==='cash').reduce((s,x)=>s+Number(x.a||0),0),ver=parts.some(x=>needsVer(x.m)&&Number(x.a)>0),
@@ -360,9 +360,11 @@ function openPay(k,t){const cash=methods.find(m=>m.code==='cash')||methods[0],mi
    if(parts.length===1){parts[0].a=r2(Math.round(parts[0].a/2));parts.push({m:other.id,a:r2(target-parts[0].a)})}else parts.push({m:other.id,a:Math.max(0,r2(target-paid))});draw()};
   const showChange=()=>{const v=Number(recv)||0;if($p('posVuelto'))$p('posVuelto').innerHTML=!recv?'':v+0.001>=cashIn?'Vuelto: <b>'+money(v-cashIn)+'</b>':'Falta '+money(cashIn-v)};
   if($p('posRecv'))$p('posRecv').oninput=e=>{recv=e.target.value;showChange()};showChange();
-  if($p('posPOk'))$p('posPOk').onclick=async()=>{if(ver&&!$p('posVer')?.checked)return toast('Marcá que verificaste la acreditación, o elegí otro medio.',true);
+  // Un solo cobro por clic: mientras se consulta la caja el botón queda bloqueado (un segundo clic generaría otro pedido y otro cobro).
+  if($p('posPOk'))$p('posPOk').onclick=async e=>{if(paying)return;if(ver&&!$p('posVer')?.checked)return toast('Marcá que verificaste la acreditación, o elegí otro medio.',true);
+   paying=true;e.currentTarget.disabled=true;e.currentTarget.textContent='Registrando…';
    const paid=r2(parts.reduce((s,x)=>s+Number(x.a||0),0)),use=parts.filter(x=>Number(x.a)>0).map(x=>({payment_method_id:x.m,amount:r2(x.a)}));
-   const p=payload('confirmado',paid,use),block=await window.formaPrepareCollection(p);if(block){err=block;shift=/cerrada/.test(block)?false:shift;return draw()}
+   const p=payload('confirmado',paid,use),block=await window.formaPrepareCollection(p);if(block){paying=false;err=block;shift=/cerrada/.test(block)?false:shift;return draw()}
    const rv=Number(recv)||0;ov.remove();send(p,k,{parts:use,change:cashIn>0&&rv>cashIn?r2(rv-cashIn):0})};
   if($p('posPNo'))$p('posPNo').onclick=()=>{ov.remove();send(payload('presupuesto',0,[]),k,{parts:[],unpaid:true})}};
  draw();
