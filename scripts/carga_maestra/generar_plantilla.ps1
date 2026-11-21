@@ -97,11 +97,14 @@ try {
   foreach ($col in $listCols.Keys) { $vals = $listCols[$col] -split ','; for ($k = 0; $k -lt $vals.Count; $k++) { $wsL.Range("$col$($k + 1)").Value2 = $vals[$k] }; $ref[$listCols[$col]] = "=LISTAS!`$$col`$1:`$$col`$$($vals.Count)" }
   $wsL.Visible = 0
 
-  [void](Hoja 2 'A_REVENTA' @('accion', 'codigo_interno', 'nombre', 'categoria', 'precio_venta', 'costo_unitario', 'codigo_barras', 'unidad_stock', 'stock_minimo', 'sinonimos', 'descripcion', 'imagen', 'destacado', 'observaciones') `
-    @('CARGAR / DESACTIVAR / PENDIENTE', 'Único. Letras, números, . - _', 'Nombre comercial', 'Existente o nueva', 'Precio aprobado', 'Solo si se conoce', 'Escaneado o impreso', 'unidades, cajas…', 'Aviso de reposición', 'Separados por coma', 'Texto claro', 'https://… o assets/…', 'SI para destacar', 'Notas internas') `
+  # Columnas para el futuro sitio web (informativas: se conservan en la planilla, todavía no se cargan al sistema).
+  $webT = @('plazo_dias', 'restricciones', 'imagenes_adicionales')
+  $webA = @('WEB (no se carga aún): días hábiles de entrega', 'WEB (no se carga aún): mínimos, tamaños, condiciones', 'WEB (no se carga aún): otras imágenes https://…, separadas por coma')
+  [void](Hoja 2 'A_REVENTA' (@('accion', 'codigo_interno', 'nombre', 'categoria', 'precio_venta', 'costo_unitario', 'codigo_barras', 'unidad_stock', 'stock_minimo', 'sinonimos', 'descripcion', 'imagen', 'destacado', 'observaciones') + $webT) `
+    (@('CARGAR / DESACTIVAR / PENDIENTE', 'Único. Letras, números, . - _', 'Nombre comercial', 'Existente o nueva', 'Precio aprobado', 'Solo si se conoce', 'Escaneado o impreso', 'unidades, cajas…', 'Aviso de reposición', 'Separados por coma', 'Texto claro', 'https://… o assets/…', 'SI para destacar', 'Notas internas') + $webA) `
     @() @(2, 7) @{ 1 = $acciones; 13 = 'SI,NO' })
-  $colsBC = @('accion', 'codigo_interno', 'nombre', 'categoria', 'clasificacion', 'forma_precio', 'precio', 'unidad_cobro', 'unidad_impresion', 'reglas_avanzadas', 'sinonimos', 'descripcion', 'imagen', 'destacado', 'observaciones')
-  $ayudaBC = @('CARGAR / DESACTIVAR / PENDIENTE', 'Único (obligatorio)', 'Nombre comercial', 'Existente o nueva', 'OBLIGATORIA: servicio / personalizado / medida / diseno (reventa o insumo: va en A o E)', 'fijo / tramos / configurado / a_cotizar', 'Solo si es fijo', 'cara, plancha, copia…', 'Impresiones: cara u hoja', 'Reglas de cobro del sistema: no modificar', 'Separados por coma', 'Texto claro', 'https://… o assets/…', 'SI para destacar', 'Notas internas')
+  $colsBC = @('accion', 'codigo_interno', 'nombre', 'categoria', 'clasificacion', 'forma_precio', 'precio', 'unidad_cobro', 'unidad_impresion', 'reglas_avanzadas', 'sinonimos', 'descripcion', 'imagen', 'destacado', 'observaciones') + $webT
+  $ayudaBC = @('CARGAR / DESACTIVAR / PENDIENTE', 'Único (obligatorio)', 'Nombre comercial', 'Existente o nueva', 'OBLIGATORIA: servicio / personalizado / medida / diseno (reventa o insumo: va en A o E)', 'fijo / tramos / configurado / a_cotizar', 'Solo si es fijo', 'cara, plancha, copia…', 'Impresiones: cara u hoja', 'Reglas de cobro del sistema: no modificar', 'Separados por coma', 'Texto claro', 'https://… o assets/…', 'SI para destacar', 'Notas internas') + $webA
   $listasBC = @{ 1 = $acciones; 5 = 'servicio,personalizado,medida,diseno,reventa,insumo'; 6 = 'fijo,tramos,configurado,a_cotizar'; 9 = 'cara,hoja'; 14 = 'SI,NO' }
   [void](Hoja 3 'B_SERVICIOS' $colsBC $ayudaBC $rowsB @(2) $listasBC)
   [void](Hoja 4 'C_PERSONALIZADOS' $colsBC $ayudaBC @() @(2) $listasBC)
