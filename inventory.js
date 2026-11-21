@@ -82,6 +82,10 @@
       '<div class="field"><label>Operación</label><select id="invDirection"><option value="1">Entrada (+)</option><option value="-1">Salida (−)</option></select></div>'+
       '<div class="field"><label>Cantidad *</label>'+fieldNumber('invDelta','0.001','0.001','1')+'</div>'+
       '<div class="field"><label>Motivo</label><select id="invReason"><option value="compra">Compra / reposición</option><option value="stock_inicial">Stock inicial (conteo real)</option><option value="consumo">Consumo manual (sin vincular a pedido)</option><option value="devolucion">Devolución</option><option value="merma">Merma / pérdida</option><option value="correccion">Corrección de inventario</option></select></div>'+
+      '<div class="field"><label>Referencia (factura, remito, conteo…)</label><input id="invRef" maxlength="80" placeholder="Opcional"></div>'+
+      '<div class="field"><label>Costo unitario de la entrada (ARS)</label><input id="invUnitCost" type="number" min="0" step="0.01" placeholder="Opcional, solo entradas"></div>'+
+      '<div class="field"><label>Nota</label><input id="invNote" maxlength="300" placeholder="Opcional"></div>'+
+      '<div class="field"><label><input type="checkbox" id="invSetCost"> Actualizar el costo del insumo con este costo (actual: '+pesos(x.cost)+')</label></div>'+
       '</div><button class="btn" type="submit">Guardar movimiento</button></form>';
     if(mode==='edit')return '<form id="invEditForm" class="box"><h4>Editar insumo</h4><div class="two">'+
       '<div class="field"><label>Código</label><input id="invEditCode" maxlength="50" value="'+esc(x.code||'')+'"></div>'+
@@ -156,11 +160,18 @@
     try{
       const delta=validNumber('invDelta',false)*Number(document.getElementById('invDirection').value);
       const reason=document.getElementById('invReason').value;
+      const rawCost=document.getElementById('invUnitCost').value.trim();
+      const unitCost=rawCost===''?null:validNumber('invUnitCost',true,2);
+      const setCost=document.getElementById('invSetCost').checked;
+      if(unitCost!==null&&delta<0)throw Error('El costo unitario se registra solo en entradas');
+      if(setCost&&unitCost===null)throw Error('Para actualizar el costo indicá el costo unitario');
       await ensureSession();
-      const result=await req('/rest/v1/rpc/forma_inventory_adjust_stock',{
-        method:'POST',body:JSON.stringify({p_item_id:currentId,p_delta:delta,p_reason:reason})
+      const result=await req('/rest/v1/rpc/forma_inventory_move',{
+        method:'POST',body:JSON.stringify({p_item_id:currentId,p_delta:delta,p_reason:reason,
+          p_reference:document.getElementById('invRef').value.trim()||null,p_unit_cost:unitCost,
+          p_note:document.getElementById('invNote').value.trim()||null,p_update_cost:setCost})
       });
-      busy=false;await refresh();notice('Movimiento registrado. Existencia actual: '+number(result.after)+'.',true);
+      busy=false;await refresh();notice('Movimiento registrado. Existencia actual: '+number(result.after)+'.'+(setCost?' Costo actualizado a '+pesos(result.cost)+'.':''),true);
     }catch(e){busy=false;btn.disabled=false;notice(err(e))}
   }
   async function editItem(e){
@@ -185,13 +196,20 @@
     const target=document.getElementById('invHistory');if(!target)return;
     try{
       await ensureSession();
-      const data=await req('/rest/v1/forma_stock_movements?select=quantity_delta,reason,created_at&item_id=eq.'+
-        encodeURIComponent(id)+'&order=created_at.desc&limit=30');
+      const data=await req('/rest/v1/rpc/forma_inventory_history',{method:'POST',body:JSON.stringify({p_item_id:id,p_limit:50})});
       if(currentId!==id||mode!=='history')return;
-      target.innerHTML=data.length?data.map(m=>'<div class="row" style="border-bottom:1px solid #eee;padding:8px 0">'+
-        '<span>'+esc(new Date(m.created_at).toLocaleString('es-AR'))+' · '+esc(({compra:'Compra / reposición',consumo:'Consumo',devolucion:'Devolución',merma:'Merma',correccion:'Corrección',stock_inicial:'Stock inicial',venta:'Venta',anulacion_venta:'Anulación de venta'})[m.reason]||m.reason)+'</span>'+
-        '<b>'+(Number(m.quantity_delta)>0?'+':'')+number(m.quantity_delta)+'</b></div>').join(''):
-        '<div class="muted">Sin movimientos.</div>';
+      const moves=data.movements||[],costs=data.costs||[];
+      const date=d=>esc(new Date(d).toLocaleString('es-AR'));
+      target.innerHTML=(moves.length?moves.map(m=>'<div style="border-bottom:1px solid #eee;padding:8px 0"><div class="row">'+
+        '<span>'+date(m.created_at)+' · '+esc(({compra:'Compra / reposición',consumo:'Consumo',devolucion:'Devolución',merma:'Merma',correccion:'Corrección',stock_inicial:'Stock inicial',venta:'Venta',anulacion_venta:'Anulación de venta'})[m.reason]||m.reason)+
+        (m.order_number?' · pedido #'+esc(m.order_number):'')+'</span>'+
+        '<b>'+(Number(m.quantity_delta)>0?'+':'')+number(m.quantity_delta)+'</b></div>'+
+        '<div class="muted">'+esc(m.responsible)+(m.reference?' · Ref. '+esc(m.reference):'')+(m.unit_cost!=null?' · Costo '+pesos(m.unit_cost):'')+(m.note?' · '+esc(m.note):'')+'</div></div>').join(''):
+        '<div class="muted">Sin movimientos.</div>')+
+        '<h4 style="margin-top:14px">Cambios de costo</h4>'+(costs.length?costs.map(c=>'<div class="row" style="border-bottom:1px solid #eee;padding:6px 0">'+
+        '<span>'+date(c.changed_at)+' · '+esc(c.responsible)+(c.reference?' · Ref. '+esc(c.reference):'')+'</span>'+
+        '<b>'+(c.old_cost==null?'—':pesos(c.old_cost))+' → '+(c.new_cost==null?'—':pesos(c.new_cost))+'</b></div>').join(''):
+        '<div class="muted">Sin cambios de costo registrados.</div>');
     }catch(e){if(currentId===id)target.textContent='No se pudo consultar el historial: '+err(e)}
   }
   window.loadInventory=refresh;

@@ -13,6 +13,7 @@ param(
   [switch]$Local, [string]$BaseLocal = 'forma_test_b',
   [Parameter(Mandatory)][string]$AdminEmail, # administrador que figura como autor de la carga
   [string]$Preambulo,                 # solo pruebas: SQL que se ejecuta dentro de la transacción antes de la carga
+  [string]$Posterior,                 # solo pruebas: controles SQL después de la carga (antes de revertir)
   [string]$Salida,
   [switch]$SoloArmar                  # arma el SQL para revisarlo, sin conectarse
 )
@@ -21,7 +22,7 @@ $aqui = $PSScriptRoot
 if (-not (Test-Path $Planilla)) { throw "No existe la planilla $Planilla" }
 if ($Modo -eq 'Prueba' -and -not $Local) { throw 'El modo Prueba solo se usa en una base local.' }
 if (-not $Local -and $Proyecto -notmatch '^[a-z0-9]{20}$') { throw 'Indicá -Proyecto con la referencia del destino (20 letras/números) o -Local.' }
-if ($Preambulo -and -not $Local) { throw 'El preámbulo es solo para pruebas locales.' }
+if (($Preambulo -or $Posterior) -and -not $Local) { throw 'El preámbulo y los controles posteriores son solo para pruebas locales.' }
 $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 if (-not $Salida) { $Salida = Join-Path (Split-Path $Planilla) ("informe_carga_{0}_{1}" -f $Modo.ToLower(), $stamp) }
 New-Item -ItemType Directory $Salida -Force | Out-Null
@@ -77,7 +78,7 @@ function Tabla($nombre, $json, $cols) {
   "create temp table $nombre on commit drop as select * from jsonb_to_recordset(`$j`$$json`$j`$::jsonb) as x(fila int, " + (($cols | ForEach-Object { "$_ text" }) -join ', ') + ");"
 }
 $cA = 'accion', 'codigo', 'nombre', 'categoria', 'precio_venta', 'costo_unitario', 'codigo_barras', 'unidad_stock', 'stock_minimo', 'sinonimos', 'descripcion', 'imagen', 'destacado'
-$cBC = 'accion', 'codigo', 'nombre', 'categoria', 'tipo', 'forma_precio', 'precio', 'unidad_cobro', 'unidad_impresion', 'reglas_avanzadas', 'sinonimos', 'descripcion', 'imagen', 'destacado'
+$cBC = 'accion', 'codigo', 'nombre', 'categoria', 'clasificacion', 'forma_precio', 'precio', 'unidad_cobro', 'unidad_impresion', 'reglas_avanzadas', 'sinonimos', 'descripcion', 'imagen', 'destacado'
 $cD = 'accion', 'producto', 'codigo_producto', 'codigo', 'nombre', 'caracteristicas', 'precio', 'desde', 'hasta'
 $cE = 'accion', 'codigo', 'nombre', 'unidad', 'stock_minimo', 'costo_unitario'
 $cF = 'codigo', 'cantidad_contada', 'fecha_conteo', 'contado_por', 'observaciones'
@@ -136,6 +137,7 @@ select seccion,fila,codigo,problema from t_ver order by seccion,fila;
 \copy (select seccion,fila,codigo,problema from t_ver order by seccion,fila) to '$out/verificacion.csv' with (format csv, header true, delimiter ';')
 select (count(*) filter (where resultado='ERROR')=0 and (select count(*) from t_ver)=0) as todo_ok from t_inf \gset
 "@)
+if ($Posterior) { [void]$sql.AppendLine("\qecho '##### CONTROLES POSTERIORES (prueba)'`n\set ON_ERROR_STOP off`n\i $((Resolve-Path $Posterior).Path -replace '\\','/')`n\set ON_ERROR_STOP on") }
 switch ($Modo) {
   'Simulacion' { [void]$sql.AppendLine("rollback;`n\qecho 'SIMULACION TERMINADA: se revirtió todo, no se guardó nada.'`n\if :todo_ok`n\qecho 'RESULTADO: LISTA PARA CARGAR (sin errores y verificada contra la planilla).'`n\else`n\qecho 'RESULTADO: HAY ERRORES O DIFERENCIAS: corregí la planilla y repetí la simulación.'`n\endif") }
   'Aplicar' { [void]$sql.AppendLine("\if :todo_ok`ncommit;`n\qecho 'CARGA CONFIRMADA: sin errores y verificada contra la planilla.'`n\else`nrollback;`n\qecho 'NO SE CARGÓ NADA: hubo errores o diferencias (ver informe).'`n\endif") }

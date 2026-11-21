@@ -26,10 +26,11 @@ foreach ($p in ($cat.products | Sort-Object { $catName[$_.category_id] }, sort_o
   if ($reglasMig.ContainsKey($p.slug)) { foreach ($k in $reglasMig[$p.slug].Keys) { if (-not $m.ContainsKey($k)) { $m[$k] = $reglasMig[$p.slug][$k] } } }
   $reg = [ordered]@{}; foreach ($k in 'qty_mode', 'addon', 'delivery_fee', 'finish', 'min_qty') { if ($m.ContainsKey($k)) { $reg[$k] = $m[$k] } }
   $nombreProd[$p.id] = $p.name
-  $rowsB += , @('', [string]$p.master_code, $p.name, $catName[$p.category_id], $precioTxt[$p.pricing_type], $(if ($p.pricing_type -eq 'fixed') { $p.base_price } else { '' }),
+  # La clasificación (servicio, personalizado, reventa, insumo…) queda VACÍA: la decide administración, no se deduce.
+  $rowsB += , @('', [string]$p.master_code, $p.name, $catName[$p.category_id], '', $precioTxt[$p.pricing_type], $(if ($p.pricing_type -eq 'fixed') { $p.base_price } else { '' }),
     [string]$m['unit_label'], [string]$m['print_unit'], $(if ($reg.Count) { ($reg | ConvertTo-Json -Compress -Depth 5) } else { '' }),
     $(if ($m['tags']) { ($m['tags'] -join ', ') } else { '' }), [string]$p.description, [string]$p.image_url, $(if ($m['featured']) { 'SI' } else { '' }),
-    'Catálogo de referencia FORMA PRUEBAS (17/11/2026).' + $(if (-not $p.master_code) { ' FALTA CÓDIGO INTERNO.' } else { '' }))
+    'Catálogo actual de FORMA PRUEBAS (17/11/2026). CLASIFICACIÓN PENDIENTE.' + $(if (-not $p.master_code) { ' FALTA CÓDIGO INTERNO.' } else { '' }))
 }
 $rowsD = @()
 foreach ($v in ($cat.variants | Sort-Object { $nombreProd[$_.product_id] }, sort_order)) {
@@ -73,13 +74,17 @@ try {
     '3. Cada producto, variante, código de barras e insumo tiene un código único. Los códigos no se repiten entre hojas.',
     '4. A_REVENTA: artículos físicos con stock (librería, reventa). Precio fijo. El stock NO va acá: va en F (conteo real).',
     '5. B_SERVICIOS y C_PERSONALIZADOS: productos de la imprenta. Su precio puede ser fijo, por tramos, configurado (variantes en D) o a cotizar.',
+    '   CLASIFICACIÓN (obligatoria para cargar, la decide administración): servicio = trabajo de la imprenta sin stock propio (impresiones, fotocopias, encuadernados, envíos) · personalizado = producto hecho a pedido con producción (tazas, invitaciones, stickers) · medida = fabricación por medidas (ploteos, lonas, vinilos) · diseno = servicio profesional de diseño.',
+    '   Si una fila del catálogo actual es en realidad un artículo de REVENTA o un INSUMO, elegí «reventa» o «insumo»: la carga la detiene y pide copiarla a A_REVENTA o E_INSUMOS con sus datos (precio y stock o unidad de consumo).',
     '6. D_VARIANTES: opciones y precios por cantidad. «producto» es el nombre (ayuda); «codigo_producto» se completa solo cuando el producto tiene código.',
     '7. E_INSUMOS: materiales internos (no se venden). F_INVENTARIO_INICIAL: SOLO conteo físico real, con fecha y responsable. Nunca stock de planillas viejas.',
     '8. G_HISTORICOS: productos viejos a decidir (no se cargan). Si se conservan, se copian a A, B o C. H_DISCONTINUADOS: registro de lo que no se vende más (no se carga).',
     '9. reglas_avanzadas: reglas de precio del sistema (encuadernado por medida, adicional de stickers, envíos). No modificar sin consultar.',
     '10. Antes de cargar: simulación completa sin escritura con el script de carga (deja un informe por fila: ALTA, MODIFICACION, SIN CAMBIOS, DESACTIVACION, ERROR). La carga real se confirma escribiendo CARGAR y se verifica contra esta planilla.',
     '',
-    'Prellenado con el catálogo de referencia de FORMA PRUEBAS (17/11/2026), con la acción vacía: cada fila espera la decisión de administración.')
+    '11. Celdas grises o bloqueadas (títulos, códigos ya existentes, «codigo_producto» de D) no se editan: la hoja está protegida SIN contraseña para evitar cambios por error. Las demás celdas se completan normalmente.',
+    '',
+    'Prellenado con el catálogo actual de FORMA PRUEBAS (17/11/2026): acción y clasificación VACÍAS en todas las filas. Cada fila espera la decisión de administración.')
   for ($r = 0; $r -lt $txt.Count; $r++) { $wsI.Cells.Item($r + 1, 1).Value2 = $txt[$r] }
   $wsI.Cells.Item(1, 1).Font.Bold = $true; $wsI.Cells.Item(1, 1).Font.Size = 14; $wsI.Columns.Item(1).ColumnWidth = 150
 
@@ -87,7 +92,7 @@ try {
   $wsL = $wb.Worksheets.Item(10); $wsL.Name = 'LISTAS'
   $i = 1; foreach ($c in ($cat.categories | Sort-Object sort_order)) { $wsL.Cells.Item($i, 1).Value2 = $c.name; $i++ }
   # Listas desplegables en rangos (no dependen del separador regional de Excel).
-  $listCols = [ordered]@{ B = 'CARGAR,DESACTIVAR,PENDIENTE'; C = 'SI,NO'; D = 'fijo,tramos,configurado,a_cotizar'; E = 'cara,hoja'; F = 'personalizado,medida,diseno'; G = 'PASAR A A/B/C,DISCONTINUAR,PENDIENTE' }
+  $listCols = [ordered]@{ B = 'CARGAR,DESACTIVAR,PENDIENTE'; C = 'SI,NO'; D = 'fijo,tramos,configurado,a_cotizar'; E = 'cara,hoja'; F = 'servicio,personalizado,medida,diseno,reventa,insumo'; G = 'PASAR A A/B/C,DISCONTINUAR,PENDIENTE' }
   $ref = @{}
   foreach ($col in $listCols.Keys) { $vals = $listCols[$col] -split ','; for ($k = 0; $k -lt $vals.Count; $k++) { $wsL.Range("$col$($k + 1)").Value2 = $vals[$k] }; $ref[$listCols[$col]] = "=LISTAS!`$$col`$1:`$$col`$$($vals.Count)" }
   $wsL.Visible = 0
@@ -95,19 +100,18 @@ try {
   [void](Hoja 2 'A_REVENTA' @('accion', 'codigo_interno', 'nombre', 'categoria', 'precio_venta', 'costo_unitario', 'codigo_barras', 'unidad_stock', 'stock_minimo', 'sinonimos', 'descripcion', 'imagen', 'destacado', 'observaciones') `
     @('CARGAR / DESACTIVAR / PENDIENTE', 'Único. Letras, números, . - _', 'Nombre comercial', 'Existente o nueva', 'Precio aprobado', 'Solo si se conoce', 'Escaneado o impreso', 'unidades, cajas…', 'Aviso de reposición', 'Separados por coma', 'Texto claro', 'https://… o assets/…', 'SI para destacar', 'Notas internas') `
     @() @(2, 7) @{ 1 = $acciones; 13 = 'SI,NO' })
-  [void](Hoja 3 'B_SERVICIOS' @('accion', 'codigo_interno', 'nombre', 'categoria', 'forma_precio', 'precio', 'unidad_cobro', 'unidad_impresion', 'reglas_avanzadas', 'sinonimos', 'descripcion', 'imagen', 'destacado', 'observaciones') `
-    @('CARGAR / DESACTIVAR / PENDIENTE', 'Único (obligatorio)', 'Nombre comercial', 'Existente o nueva', 'fijo / tramos / configurado / a_cotizar', 'Solo si es fijo', 'cara, plancha, copia…', 'Impresiones: cara u hoja', 'No modificar sin consultar', 'Separados por coma', 'Texto claro', 'https://… o assets/…', 'SI para destacar', 'Notas internas') `
-    $rowsB @(2) @{ 1 = $acciones; 5 = 'fijo,tramos,configurado,a_cotizar'; 8 = 'cara,hoja'; 13 = 'SI,NO' })
-  [void](Hoja 4 'C_PERSONALIZADOS' @('accion', 'codigo_interno', 'nombre', 'categoria', 'tipo', 'forma_precio', 'precio', 'unidad_cobro', 'reglas_avanzadas', 'sinonimos', 'descripcion', 'imagen', 'destacado', 'observaciones') `
-    @('CARGAR / DESACTIVAR / PENDIENTE', 'Único (obligatorio)', 'Nombre comercial', 'Existente o nueva', 'personalizado / medida / diseno', 'fijo / tramos / configurado / a_cotizar', 'Solo si es fijo', 'unidad, metro, taza…', 'No modificar sin consultar', 'Separados por coma', 'Texto claro', 'https://… o assets/…', 'SI para destacar', 'Notas internas') `
-    @() @(2) @{ 1 = $acciones; 5 = 'personalizado,medida,diseno'; 6 = 'fijo,tramos,configurado,a_cotizar'; 13 = 'SI,NO' })
+  $colsBC = @('accion', 'codigo_interno', 'nombre', 'categoria', 'clasificacion', 'forma_precio', 'precio', 'unidad_cobro', 'unidad_impresion', 'reglas_avanzadas', 'sinonimos', 'descripcion', 'imagen', 'destacado', 'observaciones')
+  $ayudaBC = @('CARGAR / DESACTIVAR / PENDIENTE', 'Único (obligatorio)', 'Nombre comercial', 'Existente o nueva', 'OBLIGATORIA: servicio / personalizado / medida / diseno (reventa o insumo: va en A o E)', 'fijo / tramos / configurado / a_cotizar', 'Solo si es fijo', 'cara, plancha, copia…', 'Impresiones: cara u hoja', 'Reglas de cobro del sistema: no modificar', 'Separados por coma', 'Texto claro', 'https://… o assets/…', 'SI para destacar', 'Notas internas')
+  $listasBC = @{ 1 = $acciones; 5 = 'servicio,personalizado,medida,diseno,reventa,insumo'; 6 = 'fijo,tramos,configurado,a_cotizar'; 9 = 'cara,hoja'; 14 = 'SI,NO' }
+  [void](Hoja 3 'B_SERVICIOS' $colsBC $ayudaBC $rowsB @(2) $listasBC)
+  [void](Hoja 4 'C_PERSONALIZADOS' $colsBC $ayudaBC @() @(2) $listasBC)
   $wsD = Hoja 5 'D_VARIANTES' @('accion', 'producto', 'codigo_producto', 'codigo_variante', 'nombre', 'caracteristicas', 'precio', 'desde', 'hasta', 'observaciones') `
     @('CARGAR / DESACTIVAR / PENDIENTE', 'Nombre del producto (ayuda)', 'Se completa solo desde A, B o C', 'Único (obligatorio)', 'Nombre de la opción', 'clave=valor; clave=valor (tamano, faz, color, cantidad…)', 'Precio aprobado (vacío = a cotizar)', 'Tramo desde (vacío = sin límite)', 'Tramo hasta', 'Notas internas') `
     $rowsD @(4) @{ 1 = $acciones }
   # codigo_producto: se busca por nombre en A, B y C (el producto se codifica una sola vez).
   $f = '=IF(B{0}="","",IFERROR(INDEX(B_SERVICIOS!B:B,MATCH(B{0},B_SERVICIOS!C:C,0)),IFERROR(INDEX(C_PERSONALIZADOS!B:B,MATCH(B{0},C_PERSONALIZADOS!C:C,0)),IFERROR(INDEX(A_REVENTA!B:B,MATCH(B{0},A_REVENTA!C:C,0)),""))))'
   $wsD.Range('C3:C2000').NumberFormat = 'General'
-  for ($r = 3; $r -le [Math]::Max(2 + $rowsD.Count, 400); $r++) { $wsD.Cells.Item($r, 3).Formula = ($f -f $r) }
+  for ($r = 3; $r -le [Math]::Max(2 + $rowsD.Count, 1000); $r++) { $wsD.Cells.Item($r, 3).Formula = ($f -f $r) }
   $wsD.Range('C3:C2000').Interior.Color = 0xF2F2F2
   [void](Hoja 6 'E_INSUMOS' @('accion', 'codigo_insumo', 'nombre', 'unidad', 'stock_minimo', 'costo_unitario', 'equivalencia_compra', 'proveedor_habitual', 'observaciones') `
     @('CARGAR / DESACTIVAR / PENDIENTE', 'Único (obligatorio)', 'Nombre del material', 'Unidad de CONSUMO: hoja, metro, unidad…', 'Aviso de reposición', 'Solo si se conoce', 'Ej.: resma = 500 hojas (informativo)', 'Informativo', 'Notas internas') `
@@ -124,6 +128,17 @@ try {
   foreach ($n in 'A_REVENTA', 'B_SERVICIOS', 'C_PERSONALIZADOS', 'D_VARIANTES') {
     $dv = $wb.Worksheets.Item($n).Range('D3:D2000').Validation
     if ($n -ne 'D_VARIANTES' -and $catList) { $dv.Delete(); $dv.Add(3, 2, 1, '=LISTAS!$A:$A'); $dv.ShowError = $false }
+  }
+  # Protección SIN contraseña contra cambios por error: títulos, códigos ya existentes y la fórmula de D quedan bloqueados;
+  # todo lo demás se completa libremente (se pueden agregar filas y usar filtros).
+  foreach ($n in 'A_REVENTA', 'B_SERVICIOS', 'C_PERSONALIZADOS', 'D_VARIANTES', 'E_INSUMOS', 'F_INVENTARIO_INICIAL', 'G_HISTORICOS', 'H_DISCONTINUADOS') {
+    $ws = $wb.Worksheets.Item($n); $ws.Range('A3:Z2000').Locked = $false
+    if ($n -eq 'B_SERVICIOS') { for ($r = 3; $r -lt 3 + $rowsB.Count; $r++) { if ([string]$ws.Cells.Item($r, 2).Value2 -ne '') { $c = $ws.Cells.Item($r, 2); $c.Locked = $true; $c.Interior.Color = 0xF2F2F2 } } }
+    if ($n -eq 'D_VARIANTES') { $ws.Range('C3:C2000').Locked = $true; if ($rowsD.Count) { $rg = $ws.Range($ws.Cells.Item(3, 4), $ws.Cells.Item(2 + $rowsD.Count, 4)); $rg.Locked = $true; $rg.Interior.Color = 0xF2F2F2 } }
+    $ws.Range('A1:Z2').Locked = $true
+    # Protect(contraseña, dibujos, contenido, escenarios, soloInterfaz, formatoCeldas, formatoColumnas, formatoFilas, insertarColumnas,
+    #         insertarFilas, hipervínculos, borrarColumnas, borrarFilas, ordenar, filtrar)
+    $ws.Protect('', $true, $true, $true, $false, $true, $true, $true, $false, $true, $false, $false, $false, $false, $true)
   }
   $wsI.Activate()
   New-Item -ItemType Directory (Split-Path $Salida) -Force | Out-Null

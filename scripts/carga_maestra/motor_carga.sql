@@ -115,7 +115,10 @@ begin
   e:=coalesce(e,case when not pg_temp.cod_ok(r.codigo) then 'código interno vacío o inválido (obligatorio)'
    when length(trim(coalesce(r.nombre,'')))<2 then 'falta el nombre' when pg_temp.vacio(r.categoria) then 'falta la categoría'
    when pg_temp.precio_tipo(r.forma_precio) is null then 'forma_precio debe ser fijo, tramos, configurado o a_cotizar'
-   when r.seccion='C' and lower(trim(coalesce(r.tipo,''))) not in ('personalizado','medida','diseno') then 'tipo debe ser personalizado, medida o diseno'
+   when pg_temp.vacio(r.clasificacion) or upper(trim(r.clasificacion))='PENDIENTE' then 'CLASIFICACIÓN PENDIENTE: elegí servicio, personalizado, medida o diseno'
+   when lower(trim(r.clasificacion))='reventa' then 'clasificado como REVENTA: copiá la fila a A_REVENTA (con precio y código de barras) y dejá esta en PENDIENTE o DESACTIVAR'
+   when lower(trim(r.clasificacion))='insumo' then 'clasificado como INSUMO: copiá la fila a E_INSUMOS (unidad de consumo) y dejá esta en PENDIENTE o DESACTIVAR'
+   when lower(trim(r.clasificacion)) not in ('servicio','personalizado','medida','diseno') then 'clasificación inválida: '||r.clasificacion
    when not pg_temp.num_ok(r.precio,2) then 'precio inválido'
    when pg_temp.precio_tipo(r.forma_precio)='fixed' and coalesce(pg_temp.num(r.precio),0)<=0
      and not exists(select 1 from t_d d where trim(d.codigo_producto)=trim(r.codigo) and upper(trim(coalesce(d.accion,'')))='CARGAR') then 'precio fijo sin precio ni variantes'
@@ -252,7 +255,7 @@ begin
  for r in select * from t_bc where upper(trim(coalesce(accion,'')))='CARGAR' and not exists(select 1 from t_inf i where i.seccion=t_bc.seccion and i.fila=t_bc.fila and i.resultado='ERROR') order by seccion,fila loop
   begin
    cid:=pg_temp.cat_id(r.categoria); v_tags:=pg_temp.tags(r.sinonimos); v_reg:=pg_temp.reglas(r.reglas_avanzadas);
-   v_kind:=case when r.seccion='B' then 'servicio' else lower(trim(r.tipo)) end;
+   v_kind:=lower(trim(r.clasificacion));
    select * into p from public.products where id=pg_temp.prod_de(r.codigo,r.nombre);
    j:=jsonb_build_object('category_id',cid,'name',trim(r.nombre),'master_code',trim(r.codigo),'pricing_type',pg_temp.precio_tipo(r.forma_precio),
      'base_price',case when pg_temp.precio_tipo(r.forma_precio)='fixed' then pg_temp.num(r.precio) end,'kind',v_kind,'tags',coalesce(v_tags,'[]'::jsonb),

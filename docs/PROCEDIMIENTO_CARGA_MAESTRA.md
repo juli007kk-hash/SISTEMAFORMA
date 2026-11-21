@@ -25,6 +25,11 @@ Archivo: `C:\FORMA\carga_maestra\PLANILLA_MAESTRA_SISTEMA_FORMA.xlsx`.
 | G_HISTORICOS | Productos viejos a decidir | No. Si se conservan, se copian a A, B o C |
 | H_DISCONTINUADOS | Registro de lo que ya no se vende | No. Si alguien marca para cargar un código de esta hoja, la carga lo rechaza |
 
+**Columna «clasificacion»** (B y C): obligatoria para cargar. Viene vacía en todos los productos actuales: no se deduce automáticamente.
+- Opciones: servicio, personalizado, medida o diseno.
+- «reventa» o «insumo» detienen la carga y piden copiar la fila a A o E.
+- El instructivo para completarla es [INSTRUCTIVO_PLANILLA_MAESTRA.md](INSTRUCTIVO_PLANILLA_MAESTRA.md).
+
 **Columna «accion»** (A a E):
 - **CARGAR:** alta, o actualización si el código ya existe.
 - **DESACTIVAR:** deja de venderse; el historial se conserva.
@@ -106,7 +111,7 @@ En FORMA PRUEBAS, las reglas de precio de espiral y wire-o (cobro por medida), s
 | Historial de cambios de costo (fecha y responsable) | **No** | El costo se pisa al editarlo |
 | Fecha y responsable del conteo inicial | En el informe de carga y en la planilla | Que quede en el propio movimiento |
 
-**Corrección mínima propuesta** (una migración chica; no se hizo, espera tu aprobación):
+**Implementada localmente** en la migración `20261121120000_forma_inventory_traceability.sql`, con pantalla de Inventario y pruebas en `supabase/tests/inventario_trazabilidad.sql`. Está pendiente de publicar. Lo que incluye:
 
 1. Tres columnas **opcionales** en los movimientos de inventario: `referencia` (factura o remito), `costo_unitario` y `nota`. Sin tabla de proveedores.
 2. La función de movimiento existente acepta esos tres datos, sin cambiar sus validaciones. En la pantalla: tres campos opcionales al registrar una compra.
