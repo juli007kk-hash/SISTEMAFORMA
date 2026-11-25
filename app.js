@@ -17,8 +17,8 @@ const PRODUCT_IMAGE={
 function productImage(p){return PRODUCT_IMAGE[p.slug]||'assets/services/service-27.jpg'}
 function roleLabel(role){return ({admin:'ADMIN',seller:'VENDEDOR',production:'PRODUCCIÓN',delivery:'REPARTO',representative:'PREVENTISTA',cashier:'CAJA'})[role]||String(role||'USUARIO').toUpperCase()}
 function waPhone(raw){let d=String(raw||'').replace(/\D/g,'');if(!d)return'';if(d.startsWith('00'))d=d.slice(2);if(d.startsWith('54'))return d;if(d.startsWith('0'))d=d.slice(1);if(d.length===10)return '549'+d;return d}
-// Misma política que el servidor (forma_policy_deposit): el límite se lee de forma_policy_full_payment_limit.
-function productionRequired(total){const lim=Number(settings?.__deposit_limit)||50000,t=Number(total)||0;return t>lim?Math.round(t*50)/100:t}
+// Misma política que el servidor (forma_policy_deposit, seña desde el límite inclusive): el límite se lee de forma_policy_full_payment_limit.
+function productionRequired(total){const lim=Number(settings?.__deposit_limit)||50000,t=Number(total)||0;return t>=lim?Math.round(t*50)/100:t}
 function productionEligible(order){return Number(order?.paid_amount||0)+0.001>=productionRequired(order?.total||0)}
 function isNetworkFailure(e){return !navigator.onLine || e instanceof TypeError || /failed to fetch|network|offline/i.test(String(e?.message||e))}
 

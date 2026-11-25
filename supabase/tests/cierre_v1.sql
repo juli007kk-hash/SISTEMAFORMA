@@ -19,6 +19,7 @@ begin;
 \i C:/Users/User/Downloads/SISTEMAFORMA-desarrollo-sprint-02-consolidacion/supabase/migrations/20261120120000_forma_recipe_measure_products.sql
 \i C:/Users/User/Downloads/SISTEMAFORMA-desarrollo-sprint-02-consolidacion/supabase/migrations/20261121120000_forma_inventory_traceability.sql
 \i C:/Users/User/Downloads/SISTEMAFORMA-desarrollo-sprint-02-consolidacion/supabase/migrations/20261125120000_forma_cash_outflow_limit.sql
+\i C:/Users/User/Downloads/SISTEMAFORMA-desarrollo-sprint-02-consolidacion/supabase/migrations/20261125130000_forma_policy_deposit_inclusive.sql
 create temp table t_resultado(n serial, caso text, prueba text, ok boolean, detalle text) on commit drop;
 create function pg_temp.como(p_rol text, p_uid uuid, p_sql text) returns jsonb language plpgsql as $f$
 declare v jsonb;
@@ -130,6 +131,17 @@ begin
   perform pg_temp.chk('C1','Con receta: al terminar descuenta 25 hojas (100 → 75)', s0=100 and pg_temp.stock(hoja)=75, 'antes='||s0||' despues='||pg_temp.stock(hoja));
   perform pg_temp.como('authenticated',prd,format('select public.forma_production_update(%L,''completed'')',job));
   perform pg_temp.chk('C2','Terminar de nuevo no vuelve a descontar', pg_temp.stock(hoja)=75, 'stock='||pg_temp.stock(hoja));
+  -- ===== E. Seña desde 50.000 inclusive (regla del 25/11) =====
+  r:=pg_temp.crear(vani,jsonb_build_object('customer',jsonb_build_object('full_name','PRUEBA Seña límite'),
+    'order',jsonb_build_object('status','confirmado','delivery_type','retiro','delivery_amount',0,'subtotal',50000,'surcharge_amount',0,'total',50000,'deposit_required',25000,'paid_amount',25000,'balance_due',25000),
+    'items',jsonb_build_array(jsonb_build_object('product_id',ploter,'product_name','PRUEBA Plóter A3','product_code','PRUEBA-PLOTER-A3','quantity',20,'unit_price',2500,'line_total',50000,'is_quote',false)),
+    'payment_method_id',m_cash,'cash_shift_id',sv));
+  perform pg_temp.chk('E1','Pedido de exactamente 50.000 con seña de 25.000: confirmado con saldo 25.000', pg_temp.si(r) and (select status='confirmado' and deposit_required=25000 and balance_due=25000 from public.orders where id=(r->'r'->>'id')::uuid), r::text);
+  r:=pg_temp.crear(vani,jsonb_build_object('customer',jsonb_build_object('full_name','PRUEBA Seña bajo límite'),
+    'order',jsonb_build_object('status','confirmado','delivery_type','retiro','delivery_amount',0,'subtotal',47500,'surcharge_amount',0,'total',47500,'deposit_required',23750,'paid_amount',23750,'balance_due',23750),
+    'items',jsonb_build_array(jsonb_build_object('product_id',ploter,'product_name','PRUEBA Plóter A3','product_code','PRUEBA-PLOTER-A3','quantity',19,'unit_price',2500,'line_total',47500,'is_quote',false)),
+    'payment_method_id',m_cash,'cash_shift_id',sv));
+  perform pg_temp.chk('E2','Pedido de 47.500 (menor a 50.000) con media seña: no se confirma (pago completo obligatorio)', not pg_temp.si(r) or (select status<>'confirmado' from public.orders where id=(r->'r'->>'id')::uuid), r::text);
   perform pg_temp.chk('D','Ningún pedido quedó con cobro mayor al total ni saldo negativo', not exists(select 1 from public.orders where paid_amount>total or balance_due<0));
 exception when others then perform pg_temp.chk('ERROR','ERROR INESPERADO', false, SQLSTATE||' '||SQLERRM);
 end $t$;

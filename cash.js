@@ -52,7 +52,7 @@ function shiftRow(s,actions){return '<div class="adminRow"><div class="row" styl
 function renderBoard(){
  if(!board)return '';
  const open=board.open||[],rev=board.to_review||[],ref=board.refunds||[],trs=board.transfers||[];
- const today=new Date().toISOString().slice(0,10);
+ const n=new Date(),today=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0'); // fecha local del equipo (La Rioja), no UTC
  return '<div class="box"><h3>Control de cajas (administración)</h3>'+
   '<h4>Cajas abiertas ('+open.length+')</h4>'+(open.length?open.map(s=>shiftRow(s,(s.owner_id!==session?.user?.id?'<button class="btn w" data-adm-wd="'+esc(s.id)+'">Retiro</button><button class="btn w" data-adm-close="'+esc(s.id)+'">Cerrar por la persona</button>':''))).join(''):'<div class="muted">Ninguna.</div>')+
   (trs.length?'<h4>Traspasos pendientes</h4>'+trs.map(t=>'<div class="adminRow"><div class="row"><span>'+esc(t.from)+' → '+esc(t.to)+' · '+pesos(t.amount)+'</span><button class="btn w" data-tr-cancel="'+esc(t.id)+'">Anular</button></div></div>').join(''):'')+

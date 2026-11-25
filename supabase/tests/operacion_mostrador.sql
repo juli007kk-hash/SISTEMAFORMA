@@ -29,7 +29,7 @@ create function pg_temp.si(r jsonb) returns boolean language sql as $f$ select c
 create function pg_temp.venta(p_uid uuid, p_cliente jsonb, p_prod uuid, p_var uuid, p_qty numeric, p_precio numeric, p_pago numeric, p_metodo uuid, p_rq uuid default gen_random_uuid(), p_conf jsonb default '{}', p_notas text default null) returns jsonb language sql as $f$
   select pg_temp.como('authenticated',p_uid,format('select public.forma_create_order(%L::jsonb,%L::uuid)',
     jsonb_build_object('customer',p_cliente,
-      'order',jsonb_build_object('status',case when p_pago>=(case when p_precio*p_qty>50000 then p_precio*p_qty/2 else p_precio*p_qty end) then 'confirmado' else 'presupuesto' end,
+      'order',jsonb_build_object('status',case when p_pago>=(case when p_precio*p_qty>=50000 then p_precio*p_qty/2 else p_precio*p_qty end) then 'confirmado' else 'presupuesto' end,
         'delivery_type','retiro','paid_amount',p_pago,'notes','PRUEBA E2E observación general'),
       'payment_method_id',p_metodo,
       'items',jsonb_build_array(jsonb_build_object('product_id',p_prod,'variant_id',p_var,'quantity',p_qty,'unit_price',p_precio,'line_total',p_precio*p_qty,'configuration',p_conf,'notes',p_notas))),

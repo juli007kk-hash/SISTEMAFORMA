@@ -64,7 +64,7 @@ begin
 
   -- ===== A2. Política comercial centralizada y recargo por cuotas =====
   r:=pg_temp.como('authenticated',vani,'select to_jsonb(public.forma_policy_deposit(60000))');
-  perform pg_temp.chk('A2','Anticipo por la política: 60.000 → 30.000; 50.000 → 50.000', (r->>'r')::numeric=30000 and public.forma_policy_deposit(50000)=50000, r::text);
+  perform pg_temp.chk('A2','Anticipo por la política: 60.000 → 30.000; 50.000 → 25.000 (desde el límite inclusive); 49.999 → 49.999', (r->>'r')::numeric=30000 and public.forma_policy_deposit(50000)=25000 and public.forma_policy_deposit(49999)=49999, r::text);
   r:=pg_temp.pedido(vani,jsonb_build_object('status','presupuesto','delivery_type','retiro','paid_amount',0,'installments',true,'surcharge_amount',0),
     jsonb_build_array(pg_temp.linea(cotiz,1,null))); o1:=(r->'r'->>'id')::uuid;
   perform pg_temp.chk('A2','Presupuesto solo con línea a cotizar y «cuotas»: se guarda el indicador (recargo hoy $0)', pg_temp.si(r)

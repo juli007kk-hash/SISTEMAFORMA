@@ -96,7 +96,7 @@ begin
   e:=case when not pg_temp.cod_ok(r.codigo) then 'código interno vacío o inválido'
    when length(trim(coalesce(r.nombre,'')))<2 then 'falta el nombre' when pg_temp.vacio(r.categoria) then 'falta la categoría'
    when not pg_temp.num_ok(r.precio_venta,2) or coalesce(pg_temp.num(r.precio_venta),0)<=0 then 'falta el precio o no es válido'
-   when not pg_temp.num_ok(r.costo_unitario,2) then 'costo inválido' when not pg_temp.num_ok(r.stock_minimo,3) then 'stock mínimo inválido'
+   when not pg_temp.num_ok(r.costo_unitario,2) then 'costo inválido' when pg_temp.num(r.costo_unitario)=0 then 'costo 0: si no se conoce, dejalo vacío' when not pg_temp.num_ok(r.stock_minimo,3) then 'stock mínimo inválido'
    when not pg_temp.vacio(r.codigo_barras) and not pg_temp.cod_ok(r.codigo_barras) then 'código de barras inválido'
    when pg_temp.uso(trim(r.codigo)) in ('variante','código de barras') then 'el código ya identifica a una '||pg_temp.uso(trim(r.codigo))
    when exists(select 1 from public.products where master_code=trim(r.codigo) and coalesce(metadata->>'kind','')<>'stock') then 'el código existe como producto que no es de reventa'
@@ -151,7 +151,7 @@ begin
  for r in select * from t_e where upper(trim(coalesce(accion,'')))='CARGAR' loop
   e:=case when not pg_temp.cod_ok(r.codigo) or length(trim(r.codigo))>50 then 'código de insumo vacío o inválido (hasta 50)'
    when length(trim(coalesce(r.nombre,'')))<2 then 'falta el nombre' when pg_temp.vacio(r.unidad) or length(trim(r.unidad))>30 then 'falta la unidad de consumo'
-   when not pg_temp.num_ok(r.stock_minimo,3) then 'stock mínimo inválido' when not pg_temp.num_ok(r.costo_unitario,2) then 'costo inválido'
+   when not pg_temp.num_ok(r.stock_minimo,3) then 'stock mínimo inválido' when not pg_temp.num_ok(r.costo_unitario,2) then 'costo inválido' when pg_temp.num(r.costo_unitario)=0 then 'costo 0: si no se conoce, dejalo vacío'
    when pg_temp.uso(trim(r.codigo)) is not null then 'el código ya identifica a un '||pg_temp.uso(trim(r.codigo))
    when exists(select 1 from public.forma_stock_links l join public.forma_inventory_items i on i.id=l.item_id where i.code=trim(r.codigo) and l.active) then 'ese código es el stock de un artículo de reventa' end;
   if e is not null then perform pg_temp.inf('E',r.fila,r.codigo,'ERROR',e); end if;

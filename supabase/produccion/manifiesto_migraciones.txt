@@ -45,3 +45,5 @@
 20261120120000_forma_recipe_measure_products.sql
 20261121120000_forma_inventory_traceability.sql
 20261125120000_forma_cash_outflow_limit.sql
+20261125130000_forma_policy_deposit_inclusive.sql
+20261125140000_forma_cash_report_timezone.sql
