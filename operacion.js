@@ -99,8 +99,15 @@ function repeat(o){let added=0;const skipped=[];
 
 /* ---------- Tickets ---------- */
 function width(){return STORE.get('forma_ticket_width',80)}
-function printDoc(title,body){const w=window.open('','_blank','width=420,height=640');if(!w){alert('El navegador bloqueó la ventana de impresión. Permití ventanas emergentes para este sitio.');return}
- const mm=width();w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>@page{size:'+mm+'mm auto;margin:3mm}*{box-sizing:border-box}body{width:'+(mm-6)+'mm;margin:0;font:12px/1.35 Arial,Helvetica,sans-serif;color:#000}h1{font-size:16px;margin:0;text-align:center}h2{font-size:22px;margin:4px 0;text-align:center}.c{text-align:center}.r{display:flex;justify-content:space-between;gap:6px}.r b{white-space:nowrap}.l{border-top:1px dashed #000;margin:6px 0}.big{font-size:15px;font-weight:700}.it{margin:5px 0}.sm{font-size:11px}.box{border:1px solid #000;padding:4px;margin:4px 0}.u{font-weight:700;border:2px solid #000;text-align:center;padding:2px}</style></head><body>'+body+'<script>window.onload=()=>{window.print();setTimeout(()=>window.close(),500)}<\/script></body></html>');w.document.close()}
+// Se imprime desde un marco oculto de la misma pantalla, no desde una ventana emergente: el diálogo de impresión queda a la vista
+// sobre el puesto (la ventana emergente podía quedar detrás y dejar el puesto congelado) y cancelarlo o no tener impresora no bloquea nada.
+// Imprimir no toca el pedido, el cobro ni el stock: se puede reimprimir desde «Pedidos».
+function printDoc(title,body){document.getElementById('formaPrintFrame')?.remove();
+ const mm=width(),html='<!doctype html><html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>@page{size:'+mm+'mm auto;margin:3mm}*{box-sizing:border-box}body{width:'+(mm-6)+'mm;margin:0;font:12px/1.35 Arial,Helvetica,sans-serif;color:#000}h1{font-size:16px;margin:0;text-align:center}h2{font-size:22px;margin:4px 0;text-align:center}.c{text-align:center}.r{display:flex;justify-content:space-between;gap:6px}.r b{white-space:nowrap}.l{border-top:1px dashed #000;margin:6px 0}.big{font-size:15px;font-weight:700}.it{margin:5px 0}.sm{font-size:11px}.box{border:1px solid #000;padding:4px;margin:4px 0}.u{font-weight:700;border:2px solid #000;text-align:center;padding:2px}</style></head><body>'+body+'</body></html>';
+ const f=document.createElement('iframe');f.id='formaPrintFrame';f.title=title;f.setAttribute('aria-hidden','true');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+ const end=()=>setTimeout(()=>{if(f.isConnected)f.remove()},1000);
+ f.onload=()=>{try{const w=f.contentWindow;w.onafterprint=end;w.focus();w.print()}catch(e){f.remove();alert('No se pudo abrir la impresión. La operación ya quedó registrada: podés reimprimir el ticket desde «Pedidos».')}};
+ f.srcdoc=html;document.body.appendChild(f)}
 // Cantidad visible: en los productos que se cobran por medida (espiral, wire-o) la cantidad son las hojas de UN trabajo.
 function qtyText(i){const p=prods.find(x=>x.id===i.product_id);return p&&isMeasure(p)?'1 ('+Number(i.quantity)+' hojas)':String(Number(i.quantity))}
 function ticketHTML(o,items,pays){
