@@ -20,6 +20,7 @@ begin;
 \i C:/Users/User/Downloads/SISTEMAFORMA-desarrollo-sprint-02-consolidacion/supabase/migrations/20261121120000_forma_inventory_traceability.sql
 \i C:/Users/User/Downloads/SISTEMAFORMA-desarrollo-sprint-02-consolidacion/supabase/migrations/20261125120000_forma_cash_outflow_limit.sql
 \i C:/Users/User/Downloads/SISTEMAFORMA-desarrollo-sprint-02-consolidacion/supabase/migrations/20261125130000_forma_policy_deposit_inclusive.sql
+\i C:/Users/User/Downloads/SISTEMAFORMA-desarrollo-sprint-02-consolidacion/supabase/migrations/20261125140000_forma_cash_report_timezone.sql
 create temp table t_resultado(n serial, caso text, prueba text, ok boolean, detalle text) on commit drop;
 create function pg_temp.como(p_rol text, p_uid uuid, p_sql text) returns jsonb language plpgsql as $f$
 declare v jsonb;
@@ -45,11 +46,12 @@ create function pg_temp.trabajos(p_order uuid) returns bigint language sql as $f
 create function pg_temp.stock(p_item uuid) returns numeric language sql as $f$ select coalesce(sum(quantity_delta),0) from public.forma_stock_movements where item_id=p_item $f$;
 
 do $t$
-declare jul uuid:=gen_random_uuid(); vani uuid:=gen_random_uuid(); prd uuid:=gen_random_uuid();
+declare jul uuid:=gen_random_uuid(); vani uuid:=gen_random_uuid(); prd uuid:=gen_random_uuid(); lulu uuid:=gen_random_uuid(); f1 uuid; f2 uuid; f3 uuid; rep jsonb;
   imp constant uuid:='99514f04-18ec-47bf-ad7b-93bde1cd8ca3'; v_simple constant uuid:='775c430e-dd11-4b78-87c7-fd0fc1cf1109';
   ploter uuid; m_cash uuid; m_tr uuid; hoja uuid; sv uuid; sj uuid; r jsonb; o33 uuid; o2 uuid; job uuid; n0 bigint; s0 numeric; tr uuid;
 begin
-  insert into auth.users(id,email) values(jul,'julian@prueba.invalid'),(vani,'vani@prueba.invalid'),(prd,'produccion@prueba.invalid');
+  insert into auth.users(id,email) values(jul,'julian@prueba.invalid'),(vani,'vani@prueba.invalid'),(prd,'produccion@prueba.invalid'),(lulu,'lulu@prueba.invalid');
+  update public.profiles set role='admin',active=true,display_name='PRUEBA Lulú' where id=lulu;
   update public.profiles set role='admin',active=true,display_name='PRUEBA Julián' where id=jul;
   update public.profiles set role='seller',active=true,display_name='PRUEBA Vani' where id=vani;
   update public.profiles set role='production',active=true,display_name='PRUEBA Producción' where id=prd;
@@ -142,6 +144,24 @@ begin
     'items',jsonb_build_array(jsonb_build_object('product_id',ploter,'product_name','PRUEBA Plóter A3','product_code','PRUEBA-PLOTER-A3','quantity',19,'unit_price',2500,'line_total',47500,'is_quote',false)),
     'payment_method_id',m_cash,'cash_shift_id',sv));
   perform pg_temp.chk('E2','Pedido de 47.500 (menor a 50.000) con media seña: no se confirma (pago completo obligatorio)', not pg_temp.si(r) or (select status<>'confirmado' from public.orders where id=(r->'r'->>'id')::uuid), r::text);
+  -- ===== F. Día operativo de Caja en hora de La Rioja (servidor en UTC, como Supabase) =====
+  perform set_config('timezone','UTC',true);
+  f1:=(pg_temp.como('authenticated',lulu,'select public.forma_cash_open(0)')->'r'->>'id')::uuid;
+  perform pg_temp.como('authenticated',lulu,format('select public.forma_cash_close(%L,0,null)',f1));
+  f2:=(pg_temp.como('authenticated',lulu,'select public.forma_cash_open(0)')->'r'->>'id')::uuid;
+  perform pg_temp.como('authenticated',lulu,format('select public.forma_cash_close(%L,0,null)',f2));
+  f3:=(pg_temp.como('authenticated',lulu,'select public.forma_cash_open(0)')->'r'->>'id')::uuid;
+  perform pg_temp.como('authenticated',lulu,format('select public.forma_cash_close(%L,0,null)',f3));
+  update public.forma_cash_shifts set opened_at='2026-11-20 20:30:00-03' where id=f1;
+  update public.forma_cash_shifts set opened_at='2026-11-20 21:30:00-03' where id=f2;   -- 00:30 UTC del 21
+  update public.forma_cash_shifts set opened_at='2026-11-21 00:30:00-03' where id=f3;   -- ya es el 21 en La Rioja
+  rep:=pg_temp.como('authenticated',jul,'select public.forma_cash_report(''2026-11-20''::date,''2026-11-20''::date)')->'r';
+  perform pg_temp.chk('F1','Informe de cajas del 20/11 (servidor en UTC): incluye las cajas abiertas a las 20:30 y a las 21:30 de La Rioja',
+    exists(select 1 from jsonb_array_elements(rep->'shifts') x where (x->>'id')::uuid=f1) and exists(select 1 from jsonb_array_elements(rep->'shifts') x where (x->>'id')::uuid=f2), left(rep::text,200));
+  perform pg_temp.chk('F2','Informe del 20/11: NO incluye la caja abierta a las 00:30 del 21 en La Rioja', not exists(select 1 from jsonb_array_elements(rep->'shifts') x where (x->>'id')::uuid=f3));
+  rep:=pg_temp.como('authenticated',jul,'select public.forma_cash_report(''2026-11-21''::date,''2026-11-21''::date)')->'r';
+  perform pg_temp.chk('F3','Informe del 21/11: solo la caja de las 00:30 del 21 (la de las 21:30 del 20 no se corre al día siguiente)',
+    exists(select 1 from jsonb_array_elements(rep->'shifts') x where (x->>'id')::uuid=f3) and not exists(select 1 from jsonb_array_elements(rep->'shifts') x where (x->>'id')::uuid=f2), left(rep::text,200));
   perform pg_temp.chk('D','Ningún pedido quedó con cobro mayor al total ni saldo negativo', not exists(select 1 from public.orders where paid_amount>total or balance_due<0));
 exception when others then perform pg_temp.chk('ERROR','ERROR INESPERADO', false, SQLSTATE||' '||SQLERRM);
 end $t$;
